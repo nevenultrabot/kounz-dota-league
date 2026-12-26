@@ -1,82 +1,25 @@
-# Dota inhouse liga
+# Kounz Dota League
 
-Queue za 10 igrača (ili manje, za test), kapiteni po najvećem MMR-u u ligi, draft 1-2-2-2-1, automatski lobby u Doti, MMR i tabela.
+**Dota 2 liga za drugare koji uveče igraju međusobno.**
 
-Treba ti samo [Node.js](https://nodejs.org) verzija 22.13 ili novija.
+Kounz Dota League skuplja ekipu za inhouse mečeve. Prijaviš se preko Steama, klikneš „Traži meč“ i čim se skupi deset igrača kreće draft. Bot pravi lobby u Doti, a posle igre se MMR sam upisuje u tabelu.
 
-## 1. Probaj demo
+### Za igrače
 
-U folderu projekta otvori terminal:
+- Prijava preko Steama, bez nove lozinke
+- Red za meč uživo, sa zvukom kad je meč spreman
+- Kapiteni su dvojica sa najvećim MMR-om, draft ide 1-2-2-2-1
+- Poziv u lobby stiže pravo u Dotu
+- Tabela i istorija odigranih mečeva
 
-```
-npm install
-npm run demo
-```
+### Za admina
 
-Otvori http://localhost:3000, klikni "Uđi u demo", pa "Traži meč" i "Dovedi ostale". Ostale igrače glumi program. Ništa se ne čuva i ne treba Steam.
+- Izbacivanje iz reda i banovi, od jednog sata do trajnog
+- Presuda i poništavanje meča
+- Ispravka starog rezultata, MMR se sam preračuna
 
-## 2. Pokreni ligu
+MMR zavisi od proseka timova: slabiji tim za pobedu dobija više, jači manje.
 
-**Ovo je podešeno kao test: meč kreće sa 2 igrača.** Nema drafta, a bot pravi 1v1 Mid lobby. Za pravu ligu stavi `MATCH_SIZE=10`. Test mečevi imaju svoju bazu, pa prava liga kreće od nule.
+---
 
-1. Kopiraj `.env.example` u `.env`.
-2. Upiši svoj SteamID64 u `ADMIN_STEAM_IDS` i smisli `JOIN_CODE` koji ćeš poslati drugarima.
-3. `npm start`
-
-Bez bota sve radi, samo prvi kapiten ručno pravi lobby, a posle igre oba kapitena kliknu ko je pobedio.
-
-## 3. Uključi bota
-
-Treba mu poseban Steam nalog. Dok je bot upaljen, na tom nalogu niko ne može da igra.
-
-1. Jednom se prijavi na taj nalog i pokreni Dotu, da prođeš uvodne ekrane.
-2. `npm run bot-login`, pa unesi ime, lozinku i Steam Guard kod. Lozinka se ne čuva, samo token u `data/bot-token`. Taj fajl nikom ne šalji.
-3. `npm start`. Treba da piše `Bot: povezan sa Dotom.`
-
-Bot napravi lobby, pozove sve igrače, vrati igrača koji sedne u pogrešan tim, izbaci strance, pokrene igru i upiše rezultat. Ako bilo šta zapne, meč sam prelazi na ručni način. Bot vodi jedan meč odjednom, a drugi u isto vreme ide ručno.
-
-## 4. Stavi na internet (Railway)
-
-Vercel nije za ovo: bot mora stalno da radi, a baza je fajl na disku. Railway može oba.
-
-U folderu projekta otvori `cmd` i redom pokreni:
-
-```
-npm i -g @railway/cli
-railway up
-railway volume add --mount-path /data
-railway domain
-railway up
-```
-
-Prvi `railway up` otvara browser da napraviš nalog i pravi projekat. `volume` je trajni disk, bez njega se MMR briše pri svakom postavljanju. `domain` daje javnu adresu. Drugi `railway up` je potreban da sajt vidi disk i adresu.
-
-Ako prijava preko Steama ne prolazi, potvrdi nalog na https://railway.com/verify. Nepotvrđenim nalozima Railway ograničava izlaz na internet.
-
-Podešavanja upisuješ na Railwayu, u kartici **Variables**. Imena su ista kao u `.env.example`, a `BASE_URL` i `PORT` preskoči. Za bota:
-
-1. Kod kuće pokreni `npm run bot-login`.
-2. Otvori `data/bot-token` u Notepadu i kopiraj sadržaj u promenljivu `BOT_TOKEN`. Nikom je ne šalji.
-3. Nemoj da držiš istog bota upaljenog i kod kuće i na serveru.
-
-Kad menjaš kod, samo ponovo pokreni `railway up`.
-
-## Kako se računa MMR
-
-Svi kreću sa 1000. Uporede se proseci dva tima:
-
-| Prosek pobednika u odnosu na protivnika | Promena |
-|---|---|
-| 200 manje | 38 |
-| 100 manje | 32 |
-| isti | 25 |
-| 100 više | 18 |
-| 200 više | 12 |
-
-Koliko pobednici dobiju, toliko gubitnici izgube. Najmanje je 10, najviše 40. Ako ipak hoćete uvek 25, stavi `MMR_MODE=fiksno`.
-
-## Admin
-
-Admin je onaj čiji je SteamID64 u `ADMIN_STEAM_IDS`. Na sajtu može da izbaci nekog iz reda (×), da banuje igrača (Upravljaj, u tabeli) na sat, dan, 2 dana, 7 dana ili zauvek, da skine ban, poništi meč, presudi i ispravi rezultat. Kad se rezultat ispravi, MMR se sam preračuna za taj meč.
-
-Testovi: `npm test`
+Napravljeno sa Node.js, Express i SQLite. Objavljeno na Railwayu. [Uputstvo za pokretanje](UPUTSTVO.md)
