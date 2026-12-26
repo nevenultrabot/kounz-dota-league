@@ -72,7 +72,7 @@ const plural = (n) => (n === 1 ? 'igrač' : 'igrača');
 
 function top() {
   const me = S.me;
-  return `<span class="brand">${esc(S.league)}</span>${me ? `<div class="me">${face(me, 's')}<b>${esc(me.name)}</b><span>${me.mmr}</span>${btn('logout', 'Odjavi se', { cls: 'quiet' })}</div>` : ''}`;
+  return `<span class="brand">${esc(S.league)}</span>${me ? `<div class="me">${face(me, 's')}<b>${esc(me.name)}</b>${me.admin ? '<span class="badge">admin</span>' : ''}<span>${me.mmr}</span>${btn('logout', 'Odjavi se', { cls: 'quiet' })}</div>` : ''}`;
 }
 
 function queueStage() {
