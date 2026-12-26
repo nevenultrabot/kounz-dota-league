@@ -22,6 +22,7 @@ for (let i = 0; i < 14; i++) {
   for (const id of [...ids].sort(() => Math.random() - 0.5).slice(0, 10)) league.join(id);
   const m = [...league.matches.values()][0];
   for (const id of m.players) league.accept(m.id, id);
+  for (const id of m.players) league.voteMode(m.id, id, pickRandom(['cd', 'sd', 'ap']));
   while (m.status === 'draft') league.pick(m.id, m.captains[PICK_ORDER[m.turn]], league.pool(m)[0]);
   league.setResult(m.id, pickRandom(['a', 'b']));
 }
@@ -41,6 +42,10 @@ const thinking = new Set();
 setInterval(() => {
   league.tick();
   for (const m of league.matches.values()) {
+    if (m.status === 'vote' && !thinking.has(`${m.id}:glas`)) {
+      thinking.add(`${m.id}:glas`);
+      for (const id of m.players) if (id !== ME) later(1500 + Math.random() * 5000, () => league.voteMode(m.id, id, pickRandom(['cd', 'cd', 'sd', 'ap'])));
+    }
     const captain = m.status === 'draft' && m.captains[PICK_ORDER[m.turn]];
     const key = `${m.id}:${m.turn}`;
     if (!captain || captain === ME || thinking.has(key)) continue;

@@ -1,14 +1,22 @@
 import { EventEmitter } from 'node:events';
 import { randomInt } from 'node:crypto';
-import { transaction } from './db.js';
+import { saveMatchPlayers, transaction } from './db.js';
 import { average, mmrChange } from './mmr.js';
+import { balancedTeams } from './teams.js';
 
 // Immortal draft: prvi bira 1, drugi 2, prvi 2, drugi 2, poslednji ide prvom.
 // Manji test mečevi koriste početak istog redosleda.
 export const PICK_ORDER = ['a', 'b', 'b', 'a', 'a', 'b', 'b', 'a'];
 export const MATCH_SIZES = [2, 4, 6, 8, 10];
+// Modovi za koje se glasa. Broj je oznaka moda u Doti.
+export const MODES = {
+  cd: { name: 'Captains Draft', dota: 16 },
+  sd: { name: 'Single Draft', dota: 4 },
+  ap: { name: 'All Pick', dota: 1 },
+};
 export const FOREVER = 253402300799000; // ban bez kraja
-const ACTIVE = ['ready', 'draft', 'lobby', 'live'];
+const RESTART_GRACE = 20_000;
+const ACTIVE = ['ready', 'vote', 'draft', 'lobby', 'live'];
 
 // Greška koju igrač sme da vidi.
 export class RuleError extends Error {}
@@ -18,13 +26,18 @@ export class League extends EventEmitter {
     super();
     this.db = db;
     this.opt = {
-      matchSize: 10, startMmr: 1000, readySeconds: 60, pickSeconds: 45, mmrMode: 'prosek',
+      matchSize: 10, startMmr: 1000, readySeconds: 60, voteSeconds: 30, pickSeconds: 45, mmrMode: 'prosek',
       now: () => Date.now(), random: (n) => randomInt(n), ...options,
     };
     if (!MATCH_SIZES.includes(this.opt.matchSize)) throw new Error(`MATCH_SIZE mora biti jedan od: ${MATCH_SIZES.join(', ')}.`);
     this.matches = new Map();
     const rows = db.prepare(`SELECT * FROM matches WHERE status IN (${ACTIVE.map(() => '?').join()})`).all(...ACTIVE);
-    for (const row of rows) this.matches.set(row.id, this.#fromRow(row));
+    for (const row of rows) {
+      const m = this.#fromRow(row);
+      // Dok se server restartovao niko nije mogao da klikne, pa svima daj još malo vremena.
+      if (m.deadline) m.deadline = Math.max(m.deadline, this.opt.now() + RESTART_GRACE);
+      this.matches.set(m.id, m);
+    }
   }
 
   // ---------- igrači ----------
@@ -106,7 +119,7 @@ export class League extends EventEmitter {
       const now = this.opt.now();
       const match = {
         players: group, accepted: [], captains: null, teams: { a: [], b: [] }, turn: 0,
-        deadline: now + this.opt.readySeconds * 1000, lobby: null, votes: {},
+        deadline: now + this.opt.readySeconds * 1000, lobby: null, votes: {}, modeVotes: {}, mode: null, modeTie: false,
       };
       transaction(this.db, () => {
         const del = this.db.prepare('DELETE FROM queue WHERE steam_id = ?');
@@ -117,7 +130,7 @@ export class League extends EventEmitter {
       });
       this.matches.set(match.id, match);
       this.emit('match-found', match);
-      if (this.opt.readySeconds <= 0) this.#startDraft(match);
+      if (this.opt.readySeconds <= 0) this.#startVote(match);
     }
   }
 
@@ -127,14 +140,23 @@ export class League extends EventEmitter {
     const m = this.#active(matchId, 'ready');
     if (!m.players.includes(id)) throw new RuleError('Nisi u ovom meču.');
     if (!m.accepted.includes(id)) m.accepted.push(id);
-    if (m.accepted.length === m.players.length) this.#startDraft(m);
+    if (m.accepted.length === m.players.length) this.#startVote(m);
     else this.#save(m);
     this.#changed();
   }
 
-  #readyFailed(m) {
-    // Ko je prihvatio vraća se na početak reda, ostali ispadaju.
-    const back = m.players.filter((id) => m.accepted.includes(id) && !this.isBanned(id));
+  // Odbijanje odmah ruši meč. Ispada samo onaj ko je odbio: ostali su prihvatili ili još nisu stigli da kliknu.
+  decline(matchId, id) {
+    const m = this.#active(matchId, 'ready');
+    if (!m.players.includes(id)) throw new RuleError('Nisi u ovom meču.');
+    if (m.accepted.includes(id)) throw new RuleError('Već si prihvatio meč.');
+    this.#readyFailed(m, m.players.filter((p) => p !== id));
+    this.#changed();
+  }
+
+  // Igrači iz `keep` se vraćaju na početak reda, istim redosledom.
+  #readyFailed(m, keep) {
+    const back = keep.filter((id) => !this.isBanned(id));
     transaction(this.db, () => {
       this.db.prepare('DELETE FROM matches WHERE id = ?').run(m.id);
       const { first } = this.db.prepare('SELECT COALESCE(MIN(position), 1) AS first FROM queue').get();
@@ -143,6 +165,53 @@ export class League extends EventEmitter {
     });
     this.matches.delete(m.id);
     this.#fillMatches();
+  }
+
+  // ---------- glasanje za mod ----------
+
+  #startVote(m) {
+    if (this.opt.voteSeconds <= 0) {
+      m.mode = 'cd';
+      this.#startDraft(m);
+      return;
+    }
+    Object.assign(m, { status: 'vote', modeVotes: {}, deadline: this.opt.now() + this.opt.voteSeconds * 1000 });
+    this.#save(m);
+  }
+
+  // Glas može da se promeni dok glasanje traje. Kad svi glasaju, ne čeka se kraj vremena.
+  voteMode(matchId, id, mode) {
+    const m = this.#active(matchId, 'vote');
+    if (!m.players.includes(id)) throw new RuleError('Nisi u ovom meču.');
+    if (!Object.hasOwn(MODES, mode)) throw new RuleError('Nepoznat mod.');
+    m.modeVotes[id] = mode;
+    if (Object.keys(m.modeVotes).length === m.players.length) this.#closeVote(m);
+    else this.#save(m);
+    this.#changed();
+  }
+
+  modeCounts(m) {
+    const counts = Object.fromEntries(Object.keys(MODES).map((k) => [k, 0]));
+    for (const v of Object.values(m.modeVotes ?? {})) counts[v]++;
+    return counts;
+  }
+
+  // Najviše glasova pobeđuje, nerešeno rešava žreb. Ako niko ne glasa, igra se All Pick.
+  #closeVote(m) {
+    const counts = this.modeCounts(m);
+    const top = Math.max(...Object.values(counts));
+    const tied = Object.keys(counts).filter((k) => counts[k] === top);
+    m.mode = top === 0 ? 'ap' : tied[this.opt.random(tied.length)];
+    m.modeTie = top > 0 && tied.length > 1;
+    if (m.mode === 'cd') this.#startDraft(m);
+    else this.#shuffle(m);
+  }
+
+  #shuffle(m) {
+    m.teams = balancedTeams(m.players.map((id) => ({ id, mmr: this.player(id).mmr })), this.opt.random);
+    // Bez kapitena: najbolje rangiran iz svakog tima samo pravi lobby i potvrđuje rezultat.
+    m.captains = { a: this.#byRank(m.teams.a)[0], b: this.#byRank(m.teams.b)[0] };
+    this.#openLobby(m);
   }
 
   // ---------- draft ----------
@@ -260,6 +329,7 @@ export class League extends EventEmitter {
         delta = mmrChange(m.avg[result], m.avg[loser], this.opt.mmrMode);
         this.#applyDelta(m, result, delta, 1);
       }
+      saveMatchPlayers(this.db, m.id, m.teams, result === 'cancel' ? null : result, delta);
       m.status = result === 'cancel' ? 'cancelled' : 'finished';
       m.deadline = null;
       this.db.prepare('UPDATE matches SET status = ?, state = ?, winner = ?, delta = ?, finished_at = COALESCE(finished_at, ?) WHERE id = ?')
@@ -281,6 +351,22 @@ export class League extends EventEmitter {
       .all(limit).map((r) => this.#fromRow(r));
   }
 
+  // Istorija jednog igrača: ishod, ko je igrao i promena MMR-a. `before` je broj meča za sledeću stranu.
+  playerHistory(id, { before = Number.MAX_SAFE_INTEGER, limit = 20 } = {}) {
+    const rows = this.db.prepare('SELECT * FROM match_players WHERE steam_id = ? AND match_id < ? ORDER BY match_id DESC LIMIT ?')
+      .all(id, before, limit + 1);
+    const members = this.db.prepare('SELECT mp.steam_id, mp.team, p.name FROM match_players mp JOIN players p USING (steam_id) WHERE match_id = ? ORDER BY mp.rowid');
+    const page = rows.slice(0, limit);
+    return {
+      matches: page.map((r) => {
+        const all = members.all(r.match_id).map((x) => ({ id: x.steam_id, name: x.name, team: x.team }));
+        const pick = (own) => all.filter((x) => (x.team === r.team) === own).map(({ id: pid, name }) => ({ id: pid, name }));
+        return { won: !!r.won, delta: r.delta, team: pick(true), opponents: pick(false) };
+      }),
+      next: rows.length > limit ? page.at(-1).match_id : null,
+    };
+  }
+
   // ---------- vreme ----------
 
   tick() {
@@ -289,7 +375,8 @@ export class League extends EventEmitter {
     for (const m of [...this.matches.values()]) {
       if (!m.deadline || now < m.deadline) continue;
       dirty = true;
-      if (m.status === 'ready') this.#readyFailed(m);
+      if (m.status === 'ready') this.#readyFailed(m, m.players.filter((id) => m.accepted.includes(id)));
+      else if (m.status === 'vote') this.#closeVote(m);
       // Kapiten nije izabrao na vreme: uzima najboljeg slobodnog.
       else if (m.status === 'draft') this.#pick(m, this.#byRank(this.pool(m))[0]);
     }

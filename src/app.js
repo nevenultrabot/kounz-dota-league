@@ -1,7 +1,7 @@
 import express from 'express';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { FOREVER, PICK_ORDER, RuleError } from './league.js';
+import { FOREVER, MODES, PICK_ORDER, RuleError } from './league.js';
 import { average, mmrChange } from './mmr.js';
 import { fetchProfile, loginUrl, verifyLogin } from './steam-auth.js';
 
@@ -88,6 +88,7 @@ export function createApp({ db, league, bot = null, config, extend }) {
       id: m.id, status: m.status, players: m.players.map(need), accepted: m.accepted, captains: m.captains,
       teams: m.teams, pool: m.status === 'draft' ? league.pool(m) : [], side: PICK_ORDER[m.turn] ?? null,
       picksLeft: PICK_ORDER[m.turn] === PICK_ORDER[m.turn + 1] ? 2 : 1,
+      mode: m.mode ?? null, modeTie: !!m.modeTie, modeCounts: m.status === 'vote' ? league.modeCounts(m) : null,
       deadline: m.deadline, votes: m.votes, lobby: m.lobby, stakes: m.lobby ? stakes(m) : null,
     }));
     const history = league.history().map((m) => ({
@@ -96,7 +97,7 @@ export function createApp({ db, league, bot = null, config, extend }) {
     }));
     return {
       league: config.leagueName, demo: !!config.demo, botOnline: !!bot?.online,
-      rules: { size: league.opt.matchSize, startMmr: league.opt.startMmr, dynamic: league.opt.mmrMode !== 'fiksno' },
+      rules: { modes: Object.fromEntries(Object.entries(MODES).map(([k, v]) => [k, v.name])), size: league.opt.matchSize, startMmr: league.opt.startMmr, dynamic: league.opt.mmrMode !== 'fiksno' },
       players, ranking, queue: league.queue().map(need), matches, history,
     };
   }
@@ -111,9 +112,12 @@ export function createApp({ db, league, bot = null, config, extend }) {
         .filter((x) => x.banned_until && x.ban_reason).map((x) => [x.steam_id, x.ban_reason])),
       now: Date.now(),
       me: p ? { ...show(p), approved: !!p.approved, admin } : null,
-      // Šifru lobbyja vide samo igrači tog meča.
-      matches: base.matches.map((m) => (m.lobby && !m.players.includes(id) && !admin
-        ? { ...m, lobby: { ...m.lobby, password: null } } : m)),
+      matches: base.matches.map((m) => ({
+        ...m,
+        myModeVote: league.matches.get(m.id)?.modeVotes?.[id] ?? null,
+        // Šifru lobbyja vide samo igrači tog meča.
+        lobby: m.lobby && !m.players.includes(id) && !admin ? { ...m.lobby, password: null } : m.lobby,
+      })),
     };
   }
 
@@ -135,6 +139,18 @@ export function createApp({ db, league, bot = null, config, extend }) {
     res.write(`retry: 2000\ndata: ${JSON.stringify(personal(common(), s.id))}\n\n`);
     streams.add(s);
     req.on('close', () => streams.delete(s));
+  });
+
+  // Rezerva za slučaj da stream ne prolazi: isto stanje, na zahtev.
+  app.get('/api/state', (req, res) => {
+    res.set('Cache-Control', 'no-store').json(personal(common(), userId(req)));
+  });
+
+  app.get('/api/players/:id', (req, res) => {
+    const p = league.player(req.params.id);
+    if (!p?.approved) return res.status(404).json({ error: 'Taj igrač nije u ligi.' });
+    const before = Number(req.query.before) || undefined;
+    res.set('Cache-Control', 'no-store').json({ player: show(p), ...league.playerHistory(p.steam_id, { before }) });
   });
 
   // ---------- akcije ----------
@@ -174,6 +190,8 @@ export function createApp({ db, league, bot = null, config, extend }) {
   action('/api/queue/join', (id) => league.join(id));
   action('/api/queue/leave', (id) => league.leave(id));
   action('/api/match/:match/accept', (id, body, match) => league.accept(match, id));
+  action('/api/match/:match/decline', (id, body, match) => league.decline(match, id));
+  action('/api/match/:match/mode', (id, body, match) => league.voteMode(match, id, String(body.mode)));
   action('/api/match/:match/pick', (id, body, match) => league.pick(match, id, String(body.player)));
   action('/api/match/:match/vote', (id, body, match) => league.vote(match, id, body.result));
   const invited = new Map();
@@ -196,6 +214,9 @@ export function createApp({ db, league, bot = null, config, extend }) {
   action('/api/admin/unban', (id, body) => league.unban(String(body.player)), { admin: true });
 
   extend?.(app, { signIn, userId });
-  app.use(express.static(fileURLToPath(new URL('../public', import.meta.url)), { maxAge: 0 }));
+  // Stranice crta klijent, server za sve šalje isti HTML.
+  const root = fileURLToPath(new URL('../public', import.meta.url));
+  app.get(['/leaderboard', '/players/:id'], (req, res) => res.sendFile('index.html', { root }));
+  app.use(express.static(root, { maxAge: 0 }));
   return app;
 }

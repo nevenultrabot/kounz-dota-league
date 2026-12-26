@@ -44,7 +44,7 @@ h2 { font-weight: 600; font-size: 1.9rem; margin-bottom: .8rem; }
 .clock { font-weight: 800; font-size: clamp(2.6rem, 6vw, 4.2rem); color: var(--gold); min-width: 2ch; text-align: right; }
 
 /* Zastave: deset mesta u redu */
-.banners { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px; }
+.banners { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px; }
 .banner { position: relative; height: 218px; padding: 12px 6px 40px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: .3rem;
   background: var(--cloth); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 26px), 0 100%); }
 .banner.empty { background: var(--line); }
@@ -83,7 +83,7 @@ h2 { font-weight: 600; font-size: 1.9rem; margin-bottom: .8rem; }
 .btn.a { background: var(--radiant-cloth); }
 .btn.b { background: var(--dire-cloth); }
 .btn.a:hover, .btn.b:hover { filter: brightness(1.2); }
-.btn.on { outline: 3px solid var(--gold); }
+.btn[aria-pressed=true] { outline: 3px solid var(--gold); outline-offset: 0; }
 .btn.quiet { background: none; font-weight: 400; color: var(--mist); text-decoration: underline; text-underline-offset: 3px; padding-inline: .4rem; }
 .btn.quiet:hover { color: var(--stone); }
 .btn:disabled { opacity: .5; cursor: default; }
@@ -107,7 +107,7 @@ td .who { display: flex; align-items: center; gap: .65rem; min-width: 0; }
 td .who span { overflow-wrap: anywhere; }
 tr.mine td { background: var(--cloth); }
 td.mmr { font-weight: 700; font-size: 1.15rem; }
-tr:nth-child(-n+2) td.mmr { color: var(--gold); }
+tr.lead td.mmr { color: var(--gold); }
 
 .game { padding: .75rem 0; border-top: 1px solid var(--line); }
 .game .row { justify-content: space-between; }
@@ -119,7 +119,7 @@ tr:nth-child(-n+2) td.mmr { color: var(--gold); }
 .join { display: flex; flex-wrap: wrap; gap: .6rem; }
 .join input { background: var(--deep); border: 2px solid var(--line); padding: .6rem .9rem; min-height: 50px; width: 16rem; max-width: 100%; }
 .loading { color: var(--mist); }
-#toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); background: var(--stone); color: var(--deep); padding: .8rem 1.3rem; font-weight: 700; max-width: calc(100vw - 2rem); }
+#toast { position: fixed; inset: auto auto 1.5rem 50%; transform: translateX(-50%); border: 0; margin: 0; background: var(--stone); color: var(--deep); padding: .8rem 1.3rem; font-weight: 700; max-width: calc(100vw - 2rem); }
 
 @media (max-width: 860px) {
   .banners { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
@@ -146,9 +146,70 @@ details ol { padding: .5rem 0 0 1.3rem; display: grid; gap: .3rem; }
 tr:has(.manage) td { vertical-align: top; }
 header .badge { background: var(--gold); color: var(--deep); font-weight: 700; font-size: .95rem; line-height: 1; padding: .3rem .5rem; }
 header .brand, header .btn { white-space: nowrap; }
-@media (max-width: 520px) {
-  header { gap: .6rem; }
-  header .brand { font-size: 1.25rem; }
+header .brand { text-decoration: none; }
+header nav { display: flex; gap: .25rem; margin-left: .75rem; }
+header nav a { padding: .45rem .8rem; text-decoration: none; color: var(--mist); }
+header nav a:hover { color: var(--stone); }
+header nav a[aria-current] { color: var(--stone); box-shadow: inset 0 -3px var(--gold); }
+.bar { background: var(--gold); color: var(--deep); padding: .6rem clamp(1rem, 4vw, 3rem); font-weight: 700; }
+
+/* Prozor za prihvatanje */
+dialog { margin: auto; border: 0; background: var(--deep); color: var(--stone); width: min(34rem, calc(100vw - 2rem)); padding: 2.2rem 1.5rem; }
+dialog::backdrop { background: rgb(6 20 23 / .82); }
+dialog[open] { display: grid; justify-items: center; gap: 1rem; text-align: center; }
+dialog .clock { font-size: 5rem; text-align: center; }
+dialog .row { justify-content: center; }
+dialog .btn { min-width: 9rem; min-height: 60px; font-size: 1.35rem; }
+.marks { list-style: none; padding: 0; display: flex; gap: 6px; }
+.marks li { width: 22px; height: 34px; background: var(--line); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
+.marks li.on { background: var(--radiant); }
+
+/* Glasanje */
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 1.75rem; }
+.modes > * { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .15rem 1rem; padding: 1.1rem 1.2rem 1.5rem; background: var(--cloth); border: 2px solid transparent; text-align: left; }
+.modes button:hover { background: var(--line); }
+.modes button[aria-pressed=true] { border-color: var(--gold); }
+.modes b { font: 600 1.7rem/1.1 Grenze, Georgia, serif; }
+.modes span { grid-column: 1; color: var(--mist); }
+.modes strong { grid-column: 2; grid-row: 1 / 3; font: 800 2.6rem/1 Grenze, Georgia, serif; }
+.modes i { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--gold); transition: width .25s; }
+
+.sound { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; margin-top: 1.5rem; padding-top: 1.1rem; border-top: 1px solid var(--line); }
+.sound input { accent-color: var(--gold); width: 9rem; height: 32px; }
+.more { padding-top: .8rem; }
+
+/* Profil */
+.person { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1.75rem; }
+.person p { color: var(--mist); font-size: 1.15rem; margin-top: .3rem; }
+.person h1 { overflow-wrap: anywhere; }
+.face.l { width: 112px; height: 112px; font-size: 3rem; }
+.tools { margin-bottom: 1.75rem; }
+.log { list-style: none; padding: 0; margin-bottom: 1rem; }
+.log li { display: grid; grid-template-columns: 6rem minmax(0, 1fr) auto; gap: .25rem 1.25rem; align-items: center; padding: .8rem 0; border-top: 1px solid var(--line); }
+.log b, .log strong { font: 600 1.45rem/1 Grenze, Georgia, serif; }
+.log .w b, .log .w strong { color: var(--radiant); }
+.log .l b, .log .l strong { color: var(--dire); }
+.log p { color: var(--mist); line-height: 1.35; }
+.log a, .game p a { color: var(--stone); text-decoration: none; }
+.log a:hover, .game p a:hover { text-decoration: underline; }
+.game .row.left { justify-content: start; }
+
+@media (max-width: 760px) {
+  header { flex-wrap: wrap; gap: .2rem .6rem; padding-block: .6rem 0; }
+  header .brand { font-size: 1.3rem; }
   header .me { gap: .4rem; }
-  header .me .face, header .me > span:not(.badge) { display: none; }
+  header .me .face, header .me .mmr { display: none; }
+  header nav { order: 3; width: 100%; margin: 0 0 0 -.8rem; }
+  .modes { grid-template-columns: minmax(0, 1fr); }
+  .person { gap: 1rem; }
+  .face.l { width: 72px; height: 72px; font-size: 2rem; }
+  .log li { grid-template-columns: minmax(0, 1fr) auto; }
+  .log li div { grid-column: 1 / -1; grid-row: 2; }
+  td.wide, th.wide { display: none; }
+  dialog .btn { flex: 1; min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .modes i { transition: none; } }
+@media (max-width: 760px) {
+  td .who .btn, td .manage { display: none; } /* na telefonu se igračem upravlja sa njegovog profila */
+  td.n, th.n { padding-left: .5rem; }
 }

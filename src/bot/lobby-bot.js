@@ -1,11 +1,12 @@
 // Vodi jedan meč kroz Dotu: napravi lobby, pozove desetoricu, proveri timove, pokrene igru i upiše rezultat.
 // Kad god nešto zapne, meč se prebaci na ručni način i kapiteni ga završe sami.
+import { MODES } from '../league.js';
 import { LOBBY_STATE, OUTCOME, TEAM } from './dota-gc.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class LobbyBot {
-  constructor(league, gc, { region = 9, gameMode = 1, pace = 1000, log = console.log } = {}) {
+  constructor(league, gc, { region = 9, gameMode = null, pace = 1000, log = console.log } = {}) {
     Object.assign(this, { league, gc, region, gameMode, pace, log });
     this.matchId = null;
     this.launchedAt = 0;
@@ -38,7 +39,7 @@ export class LobbyBot {
     this.gc.leave();
     await wait(this.pace);
     if (this.matchId !== match.id) return;
-    this.gc.createLobby({ name: match.lobby.name, password: match.lobby.password, region: this.region, gameMode: this.gameMode });
+    this.gc.createLobby({ name: match.lobby.name, password: match.lobby.password, region: this.region, gameMode: this.gameMode ?? MODES[match.mode ?? 'cd'].dota });
     for (let i = 0; i < 15 && !this.hosted; i++) await wait(this.pace);
     if (this.matchId === match.id && !this.hosted) this.#toManual('Bot nije uspeo da napravi lobby, pa ga pravi kapiten.');
   }

@@ -29,6 +29,7 @@ const league = new League(db, {
   matchSize,
   startMmr: num('START_MMR', 1000),
   readySeconds: num('READY_SECONDS', 60),
+  voteSeconds: num('VOTE_SECONDS', 30),
   pickSeconds: num('PICK_SECONDS', 45),
   mmrMode: env.MMR_MODE === 'fiksno' ? 'fiksno' : 'prosek',
   lobbyName: config.leagueName,
@@ -49,7 +50,7 @@ if (env.BOT_TOKEN?.trim()) {
 if (existsSync(tokenPath)) {
   const [{ DotaGC }, { LobbyBot }] = await Promise.all([import('./bot/dota-gc.js'), import('./bot/lobby-bot.js')]);
   const gc = new DotaGC({ tokenPath });
-  bot = new LobbyBot(league, gc, { region: num('DOTA_REGION', 9), gameMode: num('DOTA_GAME_MODE', matchSize === 2 ? 21 : 1) });
+  bot = new LobbyBot(league, gc, { region: num('DOTA_REGION', 9), gameMode: env.DOTA_GAME_MODE?.trim() ? num('DOTA_GAME_MODE') : null });
   gc.connect();
 } else {
   console.log('Bot nije prijavljen (npm run bot-login). Lobby do tada prave kapiteni.');

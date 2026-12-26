@@ -41,7 +41,7 @@ test('profil: ime i slika iz XML-a', async () => {
 
 test('pristup: kod lige, admin, tuđi sajtovi i šifra lobbyja', async (t) => {
   const db = openDb(':memory:');
-  const league = new League(db, { readySeconds: 0 });
+  const league = new League(db, { readySeconds: 0, voteSeconds: 0 });
   const ids = Array.from({ length: 12 }, (_, i) => `p${i}`);
   for (const id of ids) league.upsertPlayer({ steamId: id, name: id, approved: id !== 'p11' });
   let signIn;
@@ -91,6 +91,12 @@ test('pristup: kod lige, admin, tuđi sajtovi i šifra lobbyja', async (t) => {
   assert.deepEqual((await state(fresh)).banReasons, {});
   assert.equal((await post('/api/admin/unban', admin, { player: 'p0' })).status, 200);
   assert.equal((await post('/api/queue/join', player)).status, 200);
+  const profile = await (await fetch(`${url}/api/players/${m.captains.a}`)).json();
+  assert.equal(profile.player.mmr, 1025);
+  assert.equal(profile.matches[0].delta, 25);
+  assert.equal((await fetch(`${url}/api/players/nema`)).status, 404);
+  for (const page of ['/leaderboard', '/players/p0']) assert.match(await (await fetch(url + page)).text(), /<!doctype html>/i);
+  assert.equal((await (await fetch(`${url}/api/state`)).json()).me, null);
   await post('/api/logout', player);
   assert.equal((await post('/api/queue/join', player)).status, 401);
 });

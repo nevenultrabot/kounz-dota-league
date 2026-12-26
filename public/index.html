@@ -3,21 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#12343a">
+  <meta name="theme-color" content="#0c262b">
   <title>Pijana liga</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
-  <script src="/app.js" type="module"></script>
+  <script src="/js/main.js" type="module"></script>
 </head>
 <body>
   <header id="top"></header>
-  <main>
-    <section id="stage" aria-live="polite"><p class="loading">Učitavam ligu…</p></section>
-    <div class="columns">
-      <section id="ranking"></section>
-      <section id="history"></section>
-    </div>
-  </main>
-  <div id="toast" role="alert" hidden></div>
+  <div id="notice" role="status"></div>
+  <main id="view"><p class="loading">Učitavam ligu…</p></main>
+  <dialog id="ready" aria-labelledby="ready-title"></dialog>
+  <div id="toast" role="alert" popover="manual"></div>
 </body>
 </html>

@@ -11,7 +11,7 @@ import { mmrChange } from '../src/mmr.js';
 function setup(n = 12, options = {}) {
   const clock = { t: 1_000_000 };
   const db = openDb(':memory:');
-  const league = new League(db, { now: () => clock.t, ...options });
+  const league = new League(db, { now: () => clock.t, voteSeconds: 0, ...options });
   const ids = Array.from({ length: n }, (_, i) => `p${i}`);
   for (const id of ids) league.upsertPlayer({ steamId: id, name: id, approved: true });
   return { db, league, ids, clock };

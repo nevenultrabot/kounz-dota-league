@@ -17,7 +17,7 @@ Otvori http://localhost:3000, klikni "Uđi u demo", pa "Traži meč" i "Dovedi o
 
 ## 2. Pokreni ligu
 
-**Ovo je podešeno kao test: meč kreće sa 2 igrača.** Nema drafta, a bot pravi 1v1 Mid lobby. Za pravu ligu stavi `MATCH_SIZE=10`. Test mečevi imaju svoju bazu, pa prava liga kreće od nule.
+**Ovo je podešeno kao test: meč kreće sa 2 igrača.** Kad je po jedan igrač u timu nema biranja, pa posle glasanja ide pravo lobby. Za pravu ligu stavi `MATCH_SIZE=10`. Test mečevi imaju svoju bazu, pa prava liga kreće od nule.
 
 1. Kopiraj `.env.example` u `.env`.
 2. Upiši svoj SteamID64 u `ADMIN_STEAM_IDS` i smisli `JOIN_CODE` koji ćeš poslati drugarima.

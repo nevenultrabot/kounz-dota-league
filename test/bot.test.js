@@ -41,7 +41,7 @@ class FakeSteam extends EventEmitter {
 }
 
 function setup(options = {}) {
-  const league = new League(openDb(':memory:'), { readySeconds: 0, ...options });
+  const league = new League(openDb(':memory:'), { readySeconds: 0, voteSeconds: 0, ...options });
   const steam = new FakeSteam();
   const gc = new DotaGC({ steam, log() {} });
   const bot = new LobbyBot(league, gc, { pace: 5, log() {} });
@@ -69,6 +69,7 @@ test('lobby, 10 poziva, start, rezultat i MMR', async () => {
   assert.equal(create.lobby_details.game_name, m.lobby.name);
   assert.equal(create.pass_key, m.lobby.password);
   assert.equal(create.lobby_details.server_region, 9);
+  assert.equal(create.lobby_details.game_mode, 16); // Captains Draft
 
   steam.lobby({ game_name: m.lobby.name, state: 0, members: [{ id: BOT, team: 0 }] });
   assert.equal(steam.of(7047)[0].team, 4);

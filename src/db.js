@@ -33,6 +33,16 @@ export function openDb(path) {
       finished_at   INTEGER
     );
     CREATE INDEX IF NOT EXISTS matches_status ON matches(status);
+    -- Jedan red po igraču za svaki završen meč: ishod i promena MMR-a.
+    CREATE TABLE IF NOT EXISTS match_players (
+      match_id INTEGER NOT NULL REFERENCES matches(id),
+      steam_id TEXT NOT NULL REFERENCES players(steam_id),
+      team     TEXT NOT NULL,
+      won      INTEGER NOT NULL,
+      delta    INTEGER NOT NULL,
+      PRIMARY KEY (match_id, steam_id)
+    );
+    CREATE INDEX IF NOT EXISTS match_players_by_player ON match_players(steam_id, match_id DESC);
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY,
       steam_id   TEXT NOT NULL REFERENCES players(steam_id),
@@ -43,7 +53,20 @@ export function openDb(path) {
   const has = new Set(db.prepare('PRAGMA table_info(players)').all().map((c) => c.name));
   if (!has.has('banned_until')) db.exec('ALTER TABLE players ADD COLUMN banned_until INTEGER');
   if (!has.has('ban_reason')) db.exec("ALTER TABLE players ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''");
+  // Mečevi odigrani pre nego što je postojala tabela match_players.
+  const missing = db.prepare("SELECT * FROM matches WHERE status = 'finished' AND id NOT IN (SELECT match_id FROM match_players)").all();
+  for (const m of missing) saveMatchPlayers(db, m.id, JSON.parse(m.state).teams, m.winner, m.delta);
   return db;
+}
+
+export function saveMatchPlayers(db, matchId, teams, winner, delta) {
+  db.prepare('DELETE FROM match_players WHERE match_id = ?').run(matchId);
+  if (!winner) return;
+  const ins = db.prepare('INSERT INTO match_players (match_id, steam_id, team, won, delta) VALUES (?, ?, ?, ?, ?)');
+  for (const team of ['a', 'b']) {
+    const won = team === winner;
+    for (const id of teams[team]) ins.run(matchId, id, team, won ? 1 : 0, won ? delta : -delta);
+  }
 }
 
 export function transaction(db, fn) {
