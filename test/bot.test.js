@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { openDb } from '../src/db.js';
-import { League } from '../src/league.js';
+import { League, RuleError } from '../src/league.js';
 import { DotaGC, codec } from '../src/bot/dota-gc.js';
 import { LobbyBot } from '../src/bot/lobby-bot.js';
 import { BotLogin } from '../src/bot/bot-login.js';
@@ -191,41 +191,22 @@ test('bot naknadno preuzima ručni meč', async () => {
   assert.equal(steam.of(7038).length, 1);
 });
 
-class FakeSession extends EventEmitter {
-  constructor(id) { super(); this.id = id; this.refreshToken = 'tajni-token'; }
-  get steamID() { return { getSteamID64: () => this.id }; }
-  async startWithQR() { return { qrChallengeUrl: 'https://s.team/q/1/123' }; }
-  cancelLoginAttempt() { this.cancelled = true; }
-}
+const jwt = (data) => `x.${Buffer.from(JSON.stringify(data)).toString('base64url')}.potpis`;
 
-test('QR prijava: token ide botu, nalog igrača se odbija, token se ne prikazuje', async () => {
+test('ključ bota: prima se samo ispravan i samo za nalog koji ne igra', () => {
   const gc = Object.assign(new EventEmitter(), { ready: false, hasToken: false, problem: null, login(t) { this.token = t; this.hasToken = true; } });
-  let session;
-  const make = (id) => () => (session = new FakeSession(id));
   const accounts = [];
-  const login = new BotLogin(gc, { onAccount: (id) => accounts.push(id), isPlayer: (id) => (id === ids[0] ? 'kone' : null), makeSession: make(BOT) });
+  const login = new BotLogin(gc, { isPlayer: (id) => (id === ids[0] ? 'kone' : null), onAccount: (id) => accounts.push(id) });
+  const good = { sub: BOT, aud: ['client', 'web', 'renew', 'derive'], exp: Date.now() / 1000 + 1000 };
   assert.equal(login.view.state, 'none');
-  await login.start();
-  assert.equal(login.view.state, 'qr');
-  assert.match(login.view.qr, /^<svg/);
-  session.emit('remoteInteraction');
-  assert.equal(login.view.scanned, true);
-  session.emit('authenticated');
-  assert.equal(gc.token, 'tajni-token');
+  for (const bad of ['', 'abc', 'a.b.c', jwt(null), jwt({ ...good, aud: ['web'] }), jwt({ ...good, exp: 1 }), jwt({ ...good, sub: 'x' })]) {
+    assert.throws(() => login.accept(bad), RuleError);
+  }
+  assert.throws(() => login.accept(jwt({ ...good, sub: ids[0] })), /kone/);
+  assert.equal(gc.token, undefined);
+  login.accept(jwt(good));
+  assert.equal(gc.token, jwt(good));
   assert.deepEqual(accounts, [BOT]);
   assert.equal(login.view.state, 'connecting');
-  assert.ok(!JSON.stringify(login.view).includes('tajni'));
-
-  login.makeSession = make(ids[0]);
-  gc.token = null;
-  await login.start();
-  session.emit('authenticated');
-  assert.equal(gc.token, null);
-  assert.match(login.view.problem, /kone/);
-  await login.start();
-  const old = session;
-  login.cancel();
-  assert.equal(old.cancelled, true);
-  old.emit('timeout');
-  assert.equal(login.view.problem, null);
+  assert.ok(!JSON.stringify(login.view).includes('potpis'));
 });

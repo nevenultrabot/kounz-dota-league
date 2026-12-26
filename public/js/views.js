@@ -200,24 +200,20 @@ export function stage() {
   return (main ? draw[main.status](main, main === mine) + adminBar(main) : queueStage()) + list;
 }
 
-// Samo za admina: uključivanje bota QR kodom.
+// Samo za admina: bot dobija nalog ključem napravljenim na adminovom kompjuteru.
 export function botPanel() {
   const b = S.bot;
   if (!b) return '';
   const line = {
     none: 'Bot nije uključen, pa lobby pravite sami.',
-    connecting: 'Bot je prijavljen i povezuje se sa Dotom.',
+    connecting: 'Bot ima nalog i povezuje se sa Dotom.',
     online: 'Bot radi. Sam pravi lobby, šalje pozive i upisuje rezultat.',
-    qr: b.scanned ? 'Kod je skeniran. Potvrdi prijavu na telefonu.' : 'Skeniraj kod nalogom bota.',
   }[b.state];
   return `<div class="bot"><div class="row"><b>Dota bot</b><span class="note">${line}</span>
-    ${b.state === 'qr' ? btn('botcancel', 'Odustani') : btn('botlogin', b.state === 'none' ? 'Uključi bota' : 'Promeni nalog bota', { cls: b.state === 'none' ? '' : 'quiet', confirm: b.state !== 'none' })}</div>
+    ${ui.botForm ? btn('botform', 'Odustani', { cls: 'quiet' }) : btn('botform', b.state === 'none' ? 'Uključi bota' : 'Promeni nalog bota', { cls: b.state === 'none' ? '' : 'quiet' })}</div>
     ${b.problem ? `<p class="note">${esc(b.problem)}</p>` : ''}
-    ${b.state === 'qr' ? `<div class="qr"><div class="code">${b.qr ?? ''}</div><ol>
-      <li>Treba ti drugi Steam nalog, ne onaj sa kog igraš.</li>
-      <li>U Steam aplikaciji na telefonu prijavi se na taj nalog.</li>
-      <li>Otvori Steam Guard (štit). Ako nudi da dodaš Authenticator, prvo to uradi. Zatim izaberi skeniranje QR koda.</li>
-      <li>Skeniraj ovaj kod i potvrdi prijavu.</li></ol></div>` : ''}</div>`;
+    ${ui.botForm ? `<form class="join" data-form="bot"><input type="password" id="bottoken" placeholder="Nalepi ključ bota" aria-label="Ključ bota" autocomplete="off" required><button class="btn">Sačuvaj</button></form>
+    <p class="note">Ključ praviš na svom kompjuteru: u folderu projekta dvaput klikni Ukljuci-bota i skeniraj kod nalogom bota. Kopira se sam.</p>` : ''}</div>`;
 }
 
 export function soundSettings() {

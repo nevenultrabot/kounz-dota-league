@@ -29,15 +29,14 @@ Bez bota sve radi, samo prvi kapiten ručno pravi lobby, a posle igre oba kapite
 
 Treba mu poseban Steam nalog. Dok je bot uključen, sa tog naloga niko ne može da igra.
 
-1. Na telefonu, u Steam aplikaciji, prijavi se na nalog bota.
-2. Na početnoj strani sajta admin klikne **Uključi bota**. Pojavi se QR kod.
-3. U Steam aplikaciji otvori Steam Guard, skeniraj kod i potvrdi.
+1. Na telefonu, u Steam aplikaciji, prijavi se na nalog bota i uključi Steam Guard Authenticator.
+2. Na svom kompjuteru, u folderu projekta, dvaput klikni `Ukljuci-bota.cmd` (ili pokreni `npm run bot-login`). Otvoriće se QR kod.
+3. Skeniraj ga i potvrdi. Ključ bota se sam kopira.
+4. Na sajtu, kao admin, klikni **Uključi bota**, nalepi ključ i sačuvaj.
 
-Sajt nikad ne vidi lozinku. Token se čuva na serveru, u fajlu `bot-token` pored baze. Taj fajl nikom ne šalji.
+Ključ se pravi kod kuće jer Steam odbija QR prijavu kad su server i telefon u različitim gradovima. Lozinka nigde nije potrebna. Ključ nikom ne šalji: ko ga ima, može da uđe na taj nalog.
 
 Bot napravi lobby, pozove sve igrače, vrati igrača koji sedne u pogrešan tim, izbaci strance, pokrene igru čim svi sednu i upiše rezultat. Ako bilo šta zapne, meč sam prelazi na ručni način, a dugme **Neka bot napravi lobby** ga vraća botu. Bot vodi jedan meč odjednom, a drugi u isto vreme ide ručno.
-
-Bez telefona može i komandom `npm run bot-login`.
 
 ## 4. Stavi na internet (Railway)
 

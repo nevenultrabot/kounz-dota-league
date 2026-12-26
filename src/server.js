@@ -1,4 +1,3 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openDb } from './db.js';
 import { League } from './league.js';
@@ -39,16 +38,6 @@ const league = new League(db, {
 });
 
 const tokenPath = join(dataDir, 'bot-token');
-// Na serveru token stiže kroz BOT_TOKEN. Upisuje se samo kad je nov, jer ga Steam kasnije sam obnavlja u fajlu.
-if (env.BOT_TOKEN?.trim()) {
-  const seedPath = join(dataDir, 'bot-token.pocetni');
-  const seed = env.BOT_TOKEN.trim();
-  mkdirSync(dataDir, { recursive: true });
-  if (!existsSync(seedPath) || readFileSync(seedPath, 'utf8') !== seed) {
-    writeFileSync(tokenPath, seed, { mode: 0o600 });
-    writeFileSync(seedPath, seed, { mode: 0o600 });
-  }
-}
 const gc = new DotaGC({ tokenPath });
 const bot = new LobbyBot(league, gc, {
   region: num('DOTA_REGION', 9),
@@ -60,10 +49,7 @@ const botLogin = new BotLogin(gc, {
   onAccount: (id) => league.retire(id),
 });
 if (gc.hasToken) gc.connect();
-else {
-  console.log('Bot nije uključen. Admin ga uključuje na početnoj strani sajta.');
-  botLogin.check().then((result) => console.log(result));
-}
+else console.log('Bot nije uključen. Admin ga uključuje na početnoj strani sajta.');
 
 setInterval(() => league.tick(), 500);
 createApp({ db, league, bot, botLogin, config }).listen(port, () => {

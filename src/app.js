@@ -214,8 +214,7 @@ export function createApp({ db, league, bot = null, botLogin = null, config, ext
     if (!m || !bot || !(m.players.includes(id) || isAdmin(id))) throw new RuleError('Bot ne može da preuzme ovaj meč.');
     bot.takeOver(m);
   });
-  action('/api/admin/bot/login', () => { botLogin.start(); }, { admin: true });
-  action('/api/admin/bot/cancel', () => botLogin.cancel(), { admin: true });
+  action('/api/admin/bot', (id, body) => botLogin.accept(String(body.token ?? '').trim()), { admin: true });
   action('/api/admin/ban', (id, body) => {
     const player = String(body.player);
     if (isAdmin(player)) throw new RuleError('Admin ne može da bude banovan.');

@@ -6,7 +6,7 @@ import { askNotify, play, react, saveSettings, setTitle, settings, soundLocked }
 const $ = (id) => document.getElementById(id);
 let S = null; // poslednje stanje sa servera, nikad se ne menja ovde
 let online = true;
-const ui = { offset: 0, armed: null, fixing: null, managing: null, watching: null };
+const ui = { offset: 0, armed: null, fixing: null, managing: null, watching: null, botForm: false };
 let person = {}; // učitan profil: { id, player, matches, next, stamp }
 
 // ---------- stranice ----------
@@ -142,8 +142,7 @@ const ACTIONS = {
   vote: (m, result) => post(`/api/match/${m}/vote`, { result }),
   invite: async (m) => { if (await post(`/api/match/${m}/invite`)) toast('Poziv je poslat. Otvori Dotu.'); },
   host: (m) => post(`/api/match/${m}/bot`),
-  botlogin: () => post('/api/admin/bot/login'),
-  botcancel: () => post('/api/admin/bot/cancel'),
+  botform: () => { ui.botForm = !ui.botForm; if ($('bottoken')) $('bottoken').value = ''; },
   kick: (player) => post('/api/admin/queue/remove', { player }),
   result: async (m, result) => { await post(`/api/admin/match/${m}/result`, { result }); ui.fixing = null; },
   ban: async (player, hours) => {
@@ -194,10 +193,21 @@ document.addEventListener('click', async (e) => {
   await ACTIONS[name](...args);
   render();
 });
+const FORMS = {
+  code: () => post('/api/join-code', { code: $('code').value }),
+  bot: async () => {
+    if (!await post('/api/admin/bot', { token: $('bottoken').value })) return;
+    $('bottoken').value = '';
+    ui.botForm = false;
+    render();
+    toast('Ključ je sačuvan. Bot se povezuje.');
+  },
+};
 document.addEventListener('submit', (e) => {
-  if (!e.target.matches('[data-form=code]')) return;
+  const form = FORMS[e.target.dataset.form];
+  if (!form) return;
   e.preventDefault();
-  post('/api/join-code', { code: e.target.code.value });
+  form();
 });
 document.addEventListener('input', (e) => { if (e.target.id === 'volume') saveSettings({ volume: Number(e.target.value) }); });
 document.addEventListener('change', (e) => { if (e.target.id === 'volume') { play('turn'); e.target.blur(); } });
