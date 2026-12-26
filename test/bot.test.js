@@ -202,7 +202,8 @@ test('QR prijava: token ide botu, nalog igrača se odbija, token se ne prikazuje
   const gc = Object.assign(new EventEmitter(), { ready: false, hasToken: false, problem: null, login(t) { this.token = t; this.hasToken = true; } });
   let session;
   const make = (id) => () => (session = new FakeSession(id));
-  const login = new BotLogin(gc, { isPlayer: (id) => (id === ids[0] ? 'kone' : null), makeSession: make(BOT) });
+  const accounts = [];
+  const login = new BotLogin(gc, { onAccount: (id) => accounts.push(id), isPlayer: (id) => (id === ids[0] ? 'kone' : null), makeSession: make(BOT) });
   assert.equal(login.view.state, 'none');
   await login.start();
   assert.equal(login.view.state, 'qr');
@@ -211,6 +212,7 @@ test('QR prijava: token ide botu, nalog igrača se odbija, token se ne prikazuje
   assert.equal(login.view.scanned, true);
   session.emit('authenticated');
   assert.equal(gc.token, 'tajni-token');
+  assert.deepEqual(accounts, [BOT]);
   assert.equal(login.view.state, 'connecting');
   assert.ok(!JSON.stringify(login.view).includes('tajni'));
 

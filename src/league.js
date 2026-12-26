@@ -82,6 +82,18 @@ export class League extends EventEmitter {
     return (this.player(id)?.banned_until ?? 0) > this.opt.now();
   }
 
+  // Da li je igrač ikad bio u meču, makar i poništenom.
+  hasPlayed(id) {
+    return !!this.db.prepare("SELECT 1 FROM matches, json_each(matches.state, '$.players') WHERE json_each.value = ? LIMIT 1").get(id);
+  }
+
+  // Nalog koji postaje bot više nije igrač.
+  retire(id) {
+    this.db.prepare('DELETE FROM queue WHERE steam_id = ?').run(id);
+    this.db.prepare('UPDATE players SET approved = 0 WHERE steam_id = ?').run(id);
+    this.#changed();
+  }
+
   leaderboard() {
     return this.db.prepare('SELECT * FROM players WHERE approved = 1 ORDER BY mmr DESC, wins DESC, losses ASC, name').all();
   }

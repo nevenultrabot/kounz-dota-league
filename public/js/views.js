@@ -216,7 +216,7 @@ export function botPanel() {
     ${b.state === 'qr' ? `<div class="qr"><div class="code">${b.qr ?? ''}</div><ol>
       <li>Treba ti drugi Steam nalog, ne onaj sa kog igraš.</li>
       <li>U Steam aplikaciji na telefonu prijavi se na taj nalog.</li>
-      <li>Otvori Steam Guard (štit dole) i izaberi skeniranje QR koda.</li>
+      <li>Otvori Steam Guard (štit). Ako nudi da dodaš Authenticator, prvo to uradi. Zatim izaberi skeniranje QR koda.</li>
       <li>Skeniraj ovaj kod i potvrdi prijavu.</li></ol></div>` : ''}</div>`;
 }
 

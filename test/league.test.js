@@ -217,3 +217,15 @@ test('stara baza bez kolona za ban se dopuni', () => {
   league.ban('a', FOREVER);
   assert.throws(() => league.join('a'), /Banovan/);
 });
+
+test('nalog bez mečeva može da postane bot i nestaje iz tabele', () => {
+  const { league, ids } = setup(3, { matchSize: 2, readySeconds: 0 });
+  league.join('p0'); league.join('p1');
+  league.setResult(only(league).id, 'cancel');
+  assert.deepEqual(ids.map((id) => league.hasPlayed(id)), [true, true, false]);
+  league.join('p2');
+  league.retire('p2');
+  assert.deepEqual(league.queue(), []);
+  assert.ok(!league.leaderboard().some((p) => p.steam_id === 'p2'));
+  assert.throws(() => league.join('p2'), RuleError);
+});

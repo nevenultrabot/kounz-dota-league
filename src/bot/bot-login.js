@@ -6,9 +6,9 @@ import { renderSVG } from 'uqr';
 const QR_MS = 180_000;
 
 export class BotLogin extends EventEmitter {
-  constructor(gc, { isPlayer, makeSession = () => new LoginSession(EAuthTokenPlatformType.SteamClient) } = {}) {
+  constructor(gc, { isPlayer, onAccount, makeSession = () => new LoginSession(EAuthTokenPlatformType.SteamClient) } = {}) {
     super();
-    Object.assign(this, { gc, isPlayer, makeSession });
+    Object.assign(this, { gc, isPlayer, onAccount, makeSession });
     this.session = null;
     this.qr = null;
     this.error = null;
@@ -40,13 +40,15 @@ export class BotLogin extends EventEmitter {
     session.on('error', (err) => finish(`Steam nije prihvatio prijavu (${err.message}). Pokreni ponovo.`));
     session.on('authenticated', () => {
       if (this.session !== session) return;
-      const player = this.isPlayer?.(session.steamID.getSteamID64());
+      const steamId = session.steamID.getSteamID64();
+      const player = this.isPlayer?.(steamId);
       if (player) {
         finish(`To je nalog igrača ${player}. Bot mora da ima svoj nalog, jer sa njega niko ne može da igra.`);
         return;
       }
       const token = session.refreshToken;
       finish();
+      this.onAccount?.(steamId);
       this.gc.login(token);
     });
     try {

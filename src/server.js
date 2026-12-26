@@ -54,7 +54,11 @@ const bot = new LobbyBot(league, gc, {
   region: num('DOTA_REGION', 9),
   gameMode: env.DOTA_GAME_MODE?.trim() ? num('DOTA_GAME_MODE') : null,
 });
-const botLogin = new BotLogin(gc, { isPlayer: (id) => league.player(id)?.name });
+const botLogin = new BotLogin(gc, {
+  // Ko igra ili je admin ne može da bude bot. Vraća ime takvog igrača.
+  isPlayer: (id) => (config.admins.includes(id) || league.hasPlayed(id) ? league.player(id)?.name : null),
+  onAccount: (id) => league.retire(id),
+});
 if (gc.hasToken) gc.connect();
 else {
   console.log('Bot nije uključen. Admin ga uključuje na početnoj strani sajta.');
