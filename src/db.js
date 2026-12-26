@@ -1,0 +1,59 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+export function openDb(path) {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE IF NOT EXISTS players (
+      steam_id   TEXT PRIMARY KEY,
+      name       TEXT NOT NULL,
+      avatar     TEXT NOT NULL DEFAULT '',
+      mmr        INTEGER NOT NULL,
+      wins       INTEGER NOT NULL DEFAULT 0,
+      losses     INTEGER NOT NULL DEFAULT 0,
+      approved   INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS queue (
+      steam_id TEXT PRIMARY KEY REFERENCES players(steam_id),
+      position REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS matches (
+      id            INTEGER PRIMARY KEY,
+      status        TEXT NOT NULL,
+      state         TEXT NOT NULL,
+      winner        TEXT,
+      delta         INTEGER,
+      dota_match_id TEXT,
+      created_at    INTEGER NOT NULL,
+      finished_at   INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS matches_status ON matches(status);
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      steam_id   TEXT NOT NULL REFERENCES players(steam_id),
+      expires_at INTEGER NOT NULL
+    );
+  `);
+  // Kolone dodate posle prve verzije.
+  const has = new Set(db.prepare('PRAGMA table_info(players)').all().map((c) => c.name));
+  if (!has.has('banned_until')) db.exec('ALTER TABLE players ADD COLUMN banned_until INTEGER');
+  if (!has.has('ban_reason')) db.exec("ALTER TABLE players ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''");
+  return db;
+}
+
+export function transaction(db, fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
