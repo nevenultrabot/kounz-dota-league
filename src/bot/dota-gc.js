@@ -1,6 +1,7 @@
 // Veza sa Steamom i Dota 2 Game Coordinatorom: šalje poruke i prati stanje lobbyja.
 import { EventEmitter } from 'node:events';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import protobuf from 'protobufjs';
 import SteamUser from 'steam-user';
 
@@ -21,31 +22,91 @@ export const TEAM = { RADIANT: 0, DIRE: 1, POOL: 4 };
 export const LOBBY_STATE = { UI: 0, POSTGAME: 3 };
 export const OUTCOME = { RADIANT: 2, DIRE: 3 };
 
+// Posle ovih grešaka token više ne važi, pa nema smisla pokušavati ponovo.
+const DEAD_TOKEN = ['InvalidPassword', 'AccessDenied', 'Expired', 'Revoked'].map((k) => SteamUser.EResult[k]);
+const NO_DOTA_MS = 90_000;
+
 export class DotaGC extends EventEmitter {
+  // Događaji: 'ready', 'offline', 'lobby', 'lobby-gone' i 'status' kad se promeni bilo šta od toga ili `problem`.
   constructor({ tokenPath, log = console.log, steam } = {}) {
     super();
     this.log = log;
     this.tokenPath = tokenPath;
     this.ready = false;
+    this.problem = null; // poruka za admina
     this.lobby = null;
     this.version = 0;
-    this.steam = steam ?? new SteamUser({
+    if (steam) this.#attach(steam);
+  }
+
+  get hasToken() {
+    return existsSync(this.tokenPath);
+  }
+
+  get steamId() {
+    return this.steam?.steamID?.getSteamID64() ?? null;
+  }
+
+  // Prijavi bota sačuvanim tokenom. Ako je već prijavljen, stara veza se gasi.
+  connect() {
+    if (!this.hasToken) return;
+    this.close();
+    this.#attach(new SteamUser({
       renewRefreshTokens: true, dataDirectory: null,
       protocol: SteamUser.EConnectionProtocol.WebSocket, // ide preko porta 443, koji hosting ne blokira
-    });
-    this.steam.on('loggedOn', () => {
+    }));
+    this.steam.logOn({ refreshToken: readFileSync(this.tokenPath, 'utf8').trim() });
+  }
+
+  login(token) {
+    mkdirSync(dirname(this.tokenPath), { recursive: true });
+    writeFileSync(this.tokenPath, token, { mode: 0o600 });
+    this.connect();
+  }
+
+  close() {
+    clearTimeout(this.retryTimer);
+    clearTimeout(this.dotaTimer);
+    clearInterval(this.helloTimer);
+    const old = this.steam;
+    this.steam = null;
+    if (old) {
+      old.removeAllListeners();
+      old.on('error', () => {});
+      old.logOff();
+    }
+    this.#offline(null);
+  }
+
+  #attach(steam) {
+    this.steam = steam;
+    steam.on('loggedOn', () => {
       this.log('Bot: prijavljen na Steam.');
-      this.steam.setPersona(SteamUser.EPersonaState.Online);
-      this.steam.gamesPlayed([DOTA]);
-      this.#hello();
+      steam.setPersona(SteamUser.EPersonaState.Online);
+      // Dota je besplatna, ali nalog koji je nikad nije pokrenuo je još nema u biblioteci.
+      Promise.resolve(steam.requestFreeLicense?.([DOTA])).catch(() => {}).then(() => {
+        if (this.steam !== steam) return;
+        steam.gamesPlayed([DOTA]);
+        this.#hello();
+      });
+      clearTimeout(this.dotaTimer);
+      this.dotaTimer = setTimeout(() => {
+        if (!this.ready) this.#setProblem('Steam prijava radi, ali Dota ne odgovara. Uđi jednom u Dotu sa tog naloga, pa probaj ponovo.');
+      }, NO_DOTA_MS);
+      this.dotaTimer.unref();
     });
-    this.steam.on('refreshToken', (token) => writeFileSync(this.tokenPath, token, { mode: 0o600 }));
-    this.steam.on('disconnected', () => this.#offline('veza sa Steamom je pukla'));
-    this.steam.on('error', (err) => {
-      this.#offline(`Steam greška: ${err.message}. Ako se ponavlja, pokreni opet "npm run bot-login"`);
-      setTimeout(() => this.connect(), 120_000).unref();
+    steam.on('refreshToken', (token) => writeFileSync(this.tokenPath, token, { mode: 0o600 }));
+    steam.on('disconnected', () => this.#offline('Veza sa Steamom je pukla, pokušavam ponovo.'));
+    steam.on('error', (err) => {
+      if (DEAD_TOKEN.includes(err.eresult)) {
+        this.#offline('Prijava bota više ne važi. Skeniraj QR kod ponovo.');
+        return;
+      }
+      this.#offline(`Steam greška (${err.message}). Pokušavam ponovo za dva minuta.`);
+      this.retryTimer = setTimeout(() => this.connect(), 120_000);
+      this.retryTimer.unref();
     });
-    this.steam.on('receivedFromGC', (app, type, payload) => {
+    steam.on('receivedFromGC', (app, type, payload) => {
       if (app !== DOTA) return;
       try {
         this.receive(type, payload);
@@ -55,21 +116,19 @@ export class DotaGC extends EventEmitter {
     });
   }
 
-  get steamId() {
-    return this.steam.steamID?.getSteamID64() ?? null;
+  #setProblem(text) {
+    this.problem = text;
+    if (text) this.log(`Bot: ${text}`);
+    this.emit('status');
   }
 
-  connect() {
-    this.steam.logOn({ refreshToken: readFileSync(this.tokenPath, 'utf8').trim() });
-  }
-
-  #offline(reason) {
+  #offline(problem) {
     clearInterval(this.helloTimer);
     const was = this.ready;
     this.ready = false;
     this.lobby = null;
     if (was) this.emit('offline');
-    this.log(`Bot: ${reason}.`);
+    this.#setProblem(problem);
   }
 
   #hello() {
@@ -80,7 +139,7 @@ export class DotaGC extends EventEmitter {
   }
 
   send(id, type, body = {}) {
-    if (!this.steam.steamID) return;
+    if (!this.steam?.steamID) return;
     this.steam.sendToGC(DOTA, id, {}, encode(type, body));
   }
 
@@ -90,7 +149,9 @@ export class DotaGC extends EventEmitter {
         const w = decode('CMsgClientWelcome', payload);
         clearInterval(this.helloTimer);
         this.version = w.version;
+        clearTimeout(this.dotaTimer);
         this.ready = true;
+        this.#setProblem(null);
         this.log('Bot: povezan sa Dotom.');
         for (const cache of w.outofdate_subscribed_caches) this.#cache(cache);
         this.emit('ready');
@@ -98,7 +159,7 @@ export class DotaGC extends EventEmitter {
       }
       case 4009: // ConnectionStatus: sve osim 0 znači da nema sesije
         if (decode('CMsgConnectionStatus', payload).status !== 0 && this.ready) {
-          this.#offline('Dota server je prekinuo vezu, pokušavam ponovo');
+          this.#offline('Dota server je prekinuo vezu, pokušavam ponovo.');
           this.#hello();
         }
         break;

@@ -12,7 +12,7 @@ let person = {}; // učitan profil: { id, player, matches, next, stamp }
 // ---------- stranice ----------
 
 const LAYOUT = {
-  home: '<div class="dark band"><div class="wrap"><section id="stage" aria-live="polite"></section><section id="sound"></section></div></div><div class="light page"><div class="wrap columns"><section id="ranking"></section><section id="history"></section></div></div>',
+  home: '<div class="dark band"><div class="wrap"><section id="stage" aria-live="polite"></section><section id="sound"></section><section id="bot"></section></div></div><div class="light page"><div class="wrap columns"><section id="ranking"></section><section id="history"></section></div></div>',
   leaderboard: '<div class="dark band"><div class="wrap" id="title"></div></div><div class="light page"><section class="wrap" id="ranking"></section></div>',
   player: '<div class="dark band"><div class="wrap" id="title"></div></div><div class="light page"><section class="wrap" id="profile"></section></div>',
 };
@@ -69,6 +69,7 @@ function render() {
   put('notice', view.notice(route, online));
   put('stage', route.name === 'home' ? view.stage() : '');
   put('sound', view.soundSettings());
+  put('bot', view.botPanel());
   put('ranking', view.ranking(route.name === 'home'));
   put('history', view.history());
   if (route.name === 'leaderboard') put('title', view.rankingHead());
@@ -140,6 +141,9 @@ const ACTIONS = {
   pick: (m, player) => post(`/api/match/${m}/pick`, { player }),
   vote: (m, result) => post(`/api/match/${m}/vote`, { result }),
   invite: async (m) => { if (await post(`/api/match/${m}/invite`)) toast('Poziv je poslat. Otvori Dotu.'); },
+  host: (m) => post(`/api/match/${m}/bot`),
+  botlogin: () => post('/api/admin/bot/login'),
+  botcancel: () => post('/api/admin/bot/cancel'),
   kick: (player) => post('/api/admin/queue/remove', { player }),
   result: async (m, result) => { await post(`/api/admin/match/${m}/result`, { result }); ui.fixing = null; },
   ban: async (player, hours) => {

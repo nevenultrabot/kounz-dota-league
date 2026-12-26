@@ -1,4 +1,4 @@
-/* Tri boje. Sve ostalo je njihova providnost. */
+/* Tri boje i njihova providnost. Zelena i crvena postoje samo za Radiant i Dire. */
 @font-face { font-family: Archivo; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url(fonts/archivo-latin-wdth-normal.woff2); }
 @font-face { font-family: Archivo; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url(fonts/archivo-latin-ext-wdth-normal.woff2); unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20C0; }
 
@@ -6,6 +6,8 @@
   --navy: #07263c;
   --mist: #becfd7;
   --white: #fff;
+  --radiant: #2f7a48;
+  --dire: #b0382f;
   --edge: clamp(1.1rem, 4vw, 3.5rem);
   --wide: 1180px;
 }
@@ -87,12 +89,20 @@ header nav a[aria-current] { background: var(--tint); color: var(--fg); }
 .face.s { width: 34px; height: 34px; font-size: .95rem; }
 .face.l { width: 116px; height: 116px; font-size: 2.8rem; }
 
-/* ---------- timovi: Radiant beo, Dire svetloplav ---------- */
+/* ---------- timovi: Radiant zelen, Dire crven ---------- */
 
 .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; border-radius: 26px; overflow: hidden; }
 .side { padding: clamp(1.1rem, 2.4vw, 1.9rem); }
-.side.b { --bg: var(--mist); --line: rgb(7 38 60 / .25); --soft: rgb(7 38 60 / .78); }
-.side.b .face { background: var(--white); }
+.side { --fg: var(--white); --soft: rgb(255 255 255 / .86); --line: rgb(255 255 255 / .4); }
+.side.a { --bg: var(--radiant); }
+.side.b { --bg: var(--dire); }
+.side .face { background: var(--white); }
+.won-a { color: var(--radiant); }
+.won-b { color: var(--dire); }
+.btn.a { background: var(--radiant); border-color: var(--radiant); color: var(--white); }
+.btn.b { background: var(--dire); border-color: var(--dire); color: var(--white); }
+.btn.a:hover, .btn.b:hover { border-color: var(--white); }
+.btn:is(.a, .b)[aria-pressed=true] { box-shadow: 0 0 0 2px var(--navy), 0 0 0 4px var(--white); }
 .side .seats { grid-template-columns: repeat(var(--n), minmax(0, 104px)); }
 .side-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .1rem 1rem; margin-bottom: 1.3rem; }
 .side-head h2 { margin: 0; }
@@ -123,7 +133,7 @@ header nav a[aria-current] { background: var(--tint); color: var(--fg); }
 /* ---------- lobby, admin, zvuk ---------- */
 
 .lobby { margin-top: 2rem; display: grid; gap: 1.2rem; }
-.lobby + .lobby, .others, .sound { border-top: 1px solid var(--line); padding-top: 1.3rem; }
+.lobby + .lobby, .others, .sound, .bot { border-top: 1px solid var(--line); padding-top: 1.3rem; }
 .lobby dl { display: flex; flex-wrap: wrap; gap: .8rem 3rem; }
 .lobby dt { color: var(--soft); font-size: .95rem; }
 .lobby dd { font-weight: 640; font-size: 1.3rem; user-select: all; }
@@ -133,6 +143,12 @@ summary:hover { color: var(--fg); }
 details ol { padding: .7rem 0 0 1.2rem; list-style: decimal; display: grid; gap: .4rem; }
 .others { margin-top: 2rem; display: grid; gap: .3rem; color: var(--soft); }
 .others b { color: var(--fg); font-weight: 600; }
+.bot { margin-top: 1.4rem; display: grid; gap: 1rem; }
+.bot b { font-weight: 600; }
+.qr { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem 2.2rem; }
+.qr .code { width: 210px; aspect-ratio: 1; background: var(--white); border-radius: 22px; padding: 12px; }
+.qr svg { display: block; width: 100%; height: 100%; }
+.qr ol { list-style: decimal; padding-left: 1.2rem; display: grid; gap: .45rem; max-width: 30rem; }
 .sound { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: 2.4rem; color: var(--soft); }
 .sound .btn { color: var(--fg); }
 .sound .btn.quiet { color: var(--soft); }
@@ -255,3 +271,9 @@ dialog .btn { min-width: 9.5rem; min-height: 60px; font-size: 1.15rem; }
   #toast { border-radius: 20px; width: max-content; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::backdrop { animation: none !important; transition: none !important; } }
+@media (max-width: 460px) {
+  .brand { font-size: 1.08rem; gap: .45rem; }
+  .brand svg { width: 24px; height: 24px; }
+  header .wrap { column-gap: .6rem; }
+  .me .btn.quiet { padding-inline: .2rem; }
+}

@@ -9,7 +9,7 @@ const SESSION_DAYS = 60;
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const same = (a, b) => timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
 
-export function createApp({ db, league, bot = null, config, extend }) {
+export function createApp({ db, league, bot = null, botLogin = null, config, extend }) {
   const app = express();
   const secure = config.baseUrl.startsWith('https://');
   const isAdmin = (id) => config.admins.includes(id);
@@ -111,6 +111,7 @@ export function createApp({ db, league, bot = null, config, extend }) {
       banReasons: Object.fromEntries((admin ? league.leaderboard() : p ? [p] : [])
         .filter((x) => x.banned_until && x.ban_reason).map((x) => [x.steam_id, x.ban_reason])),
       now: Date.now(),
+      bot: admin && botLogin ? botLogin.view : null,
       me: p ? { ...show(p), approved: !!p.approved, admin } : null,
       matches: base.matches.map((m) => ({
         ...m,
@@ -123,13 +124,15 @@ export function createApp({ db, league, bot = null, config, extend }) {
 
   const streams = new Set();
   let pending = null;
-  league.on('change', () => {
+  const push = () => {
     pending ??= setTimeout(() => {
       pending = null;
       const base = common();
       for (const s of streams) s.res.write(`data: ${JSON.stringify(personal(base, s.id))}\n\n`);
     }, 40);
-  });
+  };
+  league.on('change', push);
+  botLogin?.on('change', push);
   setInterval(() => { for (const s of streams) s.res.write(': ping\n\n'); }, 25_000).unref();
 
   app.get('/api/stream', (req, res) => {
@@ -204,6 +207,13 @@ export function createApp({ db, league, bot = null, config, extend }) {
   action('/api/admin/match/:match/result', (id, body, match) => league.setResult(match, body.result), { admin: true });
   action('/api/admin/queue/remove', (id, body) => league.leave(String(body.player)), { admin: true });
 
+  action('/api/match/:match/bot', (id, body, match) => {
+    const m = league.matches.get(match);
+    if (!m || !bot || !(m.players.includes(id) || isAdmin(id))) throw new RuleError('Bot ne može da preuzme ovaj meč.');
+    bot.takeOver(m);
+  });
+  action('/api/admin/bot/login', () => { botLogin.start(); }, { admin: true });
+  action('/api/admin/bot/cancel', () => botLogin.cancel(), { admin: true });
   action('/api/admin/ban', (id, body) => {
     const player = String(body.player);
     if (isAdmin(player)) throw new RuleError('Admin ne može da bude banovan.');

@@ -162,8 +162,9 @@ function lobbyStage(m, mine) {
       <dl><div><dt>Mod</dt><dd>${mode}</dd></div>${L.password && !(live && isBot) ? `<div><dt>Ime lobbyja</dt><dd>${esc(L.name)}</dd></div><div><dt>Šifra</dt><dd>${esc(L.password)}</dd></div>` : ''}</dl>
       <div class="row">
         ${mine && !live ? '<a class="btn" href="steam://run/570">Pokreni Dotu</a>' : ''}
+        ${(mine || S.me?.admin) && !isBot && !live && S.botOnline ? btn(`host:${m.id}`, 'Neka bot napravi lobby') : ''}
         ${mine && isBot && !live ? btn(`invite:${m.id}`, 'Pošalji mi poziv ponovo') : ''}
-        ${leader && !isBot ? btn(`vote:${m.id}:a`, 'Pobedio Radiant', { pressed: vote === 'a' }) + btn(`vote:${m.id}:b`, 'Pobedio Dire', { pressed: vote === 'b' }) : ''}
+        ${leader && !isBot ? btn(`vote:${m.id}:a`, 'Pobedio Radiant', { cls: 'a', pressed: vote === 'a' }) + btn(`vote:${m.id}:b`, 'Pobedio Dire', { cls: 'b', pressed: vote === 'b' }) : ''}
         ${leader ? btn(`vote:${m.id}:cancel`, 'Poništi meč', { cls: 'quiet', confirm: true, pressed: vote === 'cancel' }) : ''}
       </div>
       ${resultVotes(m)}
@@ -197,6 +198,26 @@ export function stage() {
     ${others.map((m) => `<div class="row"><b>Meč ${m.id}</b><span>${status[m.status]}</span>${mine ? '' : btn(`watch:${m.id}`, 'Pogledaj', { cls: 'quiet' })}</div>`).join('')}
     ${main && S.queue.length ? `<div>U redu za sledeći meč: ${S.queue.length} od ${S.rules.size}</div>` : ''}</div>` : '';
   return (main ? draw[main.status](main, main === mine) + adminBar(main) : queueStage()) + list;
+}
+
+// Samo za admina: uključivanje bota QR kodom.
+export function botPanel() {
+  const b = S.bot;
+  if (!b) return '';
+  const line = {
+    none: 'Bot nije uključen, pa lobby pravite sami.',
+    connecting: 'Bot je prijavljen i povezuje se sa Dotom.',
+    online: 'Bot radi. Sam pravi lobby, šalje pozive i upisuje rezultat.',
+    qr: b.scanned ? 'Kod je skeniran. Potvrdi prijavu na telefonu.' : 'Skeniraj kod nalogom bota.',
+  }[b.state];
+  return `<div class="bot"><div class="row"><b>Dota bot</b><span class="note">${line}</span>
+    ${b.state === 'qr' ? btn('botcancel', 'Odustani') : btn('botlogin', b.state === 'none' ? 'Uključi bota' : 'Promeni nalog bota', { cls: b.state === 'none' ? '' : 'quiet', confirm: b.state !== 'none' })}</div>
+    ${b.problem ? `<p class="note">${esc(b.problem)}</p>` : ''}
+    ${b.state === 'qr' ? `<div class="qr"><div class="code">${b.qr ?? ''}</div><ol>
+      <li>Treba ti drugi Steam nalog, ne onaj sa kog igraš.</li>
+      <li>U Steam aplikaciji na telefonu prijavi se na taj nalog.</li>
+      <li>Otvori Steam Guard (štit dole) i izaberi skeniranje QR koda.</li>
+      <li>Skeniraj ovaj kod i potvrdi prijavu.</li></ol></div>` : ''}</div>`;
 }
 
 export function soundSettings() {
@@ -252,7 +273,7 @@ export function history() {
   const names = (m, s) => m.teams[s].map((id) => link(P(id))).join(', ');
   const items = S.history.map((m) => {
     const body = m.winner
-      ? `<div class="row"><b>Pobedio ${SIDE[m.winner]}</b><span class="plus">±${m.delta}</span></div><p>${names(m, m.winner)}</p><p>protiv: ${names(m, m.winner === 'a' ? 'b' : 'a')}</p>`
+      ? `<div class="row"><b class="won-${m.winner}">Pobedio ${SIDE[m.winner]}</b><span class="plus">±${m.delta}</span></div><p>${names(m, m.winner)}</p><p>protiv: ${names(m, m.winner === 'a' ? 'b' : 'a')}</p>`
       : `<div class="row"><b>Poništen</b></div>${m.teams.b.length ? `<p>${names(m, 'a')} protiv: ${names(m, 'b')}</p>` : ''}`;
     const full = m.teams.b.length > 0 && m.teams.a.length === m.teams.b.length;
     const fix = !S.me?.admin || !full ? '' : ui.fixing === m.id

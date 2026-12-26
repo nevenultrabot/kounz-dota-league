@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import { openDb } from './db.js';
 import { League } from './league.js';
 import { createApp } from './app.js';
+import { BotLogin } from './bot/bot-login.js';
+import { DotaGC } from './bot/dota-gc.js';
+import { LobbyBot } from './bot/lobby-bot.js';
 
 const env = process.env;
 const num = (name, fallback) => {
@@ -35,7 +38,6 @@ const league = new League(db, {
   lobbyName: config.leagueName,
 });
 
-let bot = null;
 const tokenPath = join(dataDir, 'bot-token');
 // Na serveru token stiže kroz BOT_TOKEN. Upisuje se samo kad je nov, jer ga Steam kasnije sam obnavlja u fajlu.
 if (env.BOT_TOKEN?.trim()) {
@@ -47,17 +49,20 @@ if (env.BOT_TOKEN?.trim()) {
     writeFileSync(seedPath, seed, { mode: 0o600 });
   }
 }
-if (existsSync(tokenPath)) {
-  const [{ DotaGC }, { LobbyBot }] = await Promise.all([import('./bot/dota-gc.js'), import('./bot/lobby-bot.js')]);
-  const gc = new DotaGC({ tokenPath });
-  bot = new LobbyBot(league, gc, { region: num('DOTA_REGION', 9), gameMode: env.DOTA_GAME_MODE?.trim() ? num('DOTA_GAME_MODE') : null });
-  gc.connect();
-} else {
-  console.log('Bot nije prijavljen (npm run bot-login). Lobby do tada prave kapiteni.');
+const gc = new DotaGC({ tokenPath });
+const bot = new LobbyBot(league, gc, {
+  region: num('DOTA_REGION', 9),
+  gameMode: env.DOTA_GAME_MODE?.trim() ? num('DOTA_GAME_MODE') : null,
+});
+const botLogin = new BotLogin(gc, { isPlayer: (id) => league.player(id)?.name });
+if (gc.hasToken) gc.connect();
+else {
+  console.log('Bot nije uključen. Admin ga uključuje na početnoj strani sajta.');
+  botLogin.check().then((result) => console.log(result));
 }
 
 setInterval(() => league.tick(), 500);
-createApp({ db, league, bot, config }).listen(port, () => {
+createApp({ db, league, bot, botLogin, config }).listen(port, () => {
   console.log(`${config.leagueName} radi na ${config.baseUrl}, meč kreće sa ${matchSize} igrača`);
   if (env.RAILWAY_ENVIRONMENT_NAME && !env.RAILWAY_VOLUME_MOUNT_PATH) console.log('PAŽNJA: nema trajnog diska (volume), MMR se briše pri svakom novom postavljanju.');
   if (env.RAILWAY_ENVIRONMENT_NAME && !env.RAILWAY_PUBLIC_DOMAIN && !env.BASE_URL) console.log('PAŽNJA: sajt nema javnu adresu. Dodaj domen, pa ponovo pokreni postavljanje.');

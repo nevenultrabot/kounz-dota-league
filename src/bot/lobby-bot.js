@@ -1,6 +1,6 @@
 // Vodi jedan meč kroz Dotu: napravi lobby, pozove desetoricu, proveri timove, pokrene igru i upiše rezultat.
 // Kad god nešto zapne, meč se prebaci na ručni način i kapiteni ga završe sami.
-import { MODES } from '../league.js';
+import { MODES, RuleError } from '../league.js';
 import { LOBBY_STATE, OUTCOME, TEAM } from './dota-gc.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -33,6 +33,7 @@ export class LobbyBot {
       return;
     }
     this.matchId = match.id;
+    match.votes = {};
     this.hosted = false;
     this.launchedAt = 0;
     this.league.updateLobby(match.id, { mode: 'bot', note: 'Bot pravi lobby.' });
@@ -42,6 +43,14 @@ export class LobbyBot {
     this.gc.createLobby({ name: match.lobby.name, password: match.lobby.password, region: this.region, gameMode: this.gameMode ?? MODES[match.mode ?? 'cd'].dota });
     for (let i = 0; i < 15 && !this.hosted; i++) await wait(this.pace);
     if (this.matchId === match.id && !this.hosted) this.#toManual('Bot nije uspeo da napravi lobby, pa ga pravi kapiten.');
+  }
+
+  // Meč koji je krenuo ručno, jer bot tada nije radio, može naknadno da preuzme bot.
+  takeOver(match) {
+    if (!this.gc.ready) throw new RuleError('Bot trenutno nije povezan.');
+    if (this.matchId) throw new RuleError('Bot već vodi drugi meč.');
+    if (match.status !== 'lobby' || match.lobby.mode !== 'manual') throw new RuleError('Bot više ne može da preuzme ovaj meč.');
+    this.host(match);
   }
 
   invite(steamId) {

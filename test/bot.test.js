@@ -6,6 +6,7 @@ import { openDb } from '../src/db.js';
 import { League } from '../src/league.js';
 import { DotaGC, codec } from '../src/bot/dota-gc.js';
 import { LobbyBot } from '../src/bot/lobby-bot.js';
+import { BotLogin } from '../src/bot/bot-login.js';
 
 const BOT = '76561198000000999';
 const ids = Array.from({ length: 10 }, (_, i) => String(76561198000000001n + BigInt(i)));
@@ -172,4 +173,57 @@ test('test verzija: dva igrača, bez drafta, bot pokrene i upiše', async () => 
   steam.lobby({ game_name: m.lobby.name, state: 3, match_outcome: 2, members: seats(m) });
   assert.equal(league.player(m.captains.a).mmr, 1025);
   assert.equal(league.player(m.captains.b).mmr, 975);
+});
+
+test('bot naknadno preuzima ručni meč', async () => {
+  const { league, steam, bot } = setup({ matchSize: 2 });
+  league.join(ids[0]); league.join(ids[1]);
+  const m = [...league.matches.values()][0];
+  assert.equal(m.lobby.mode, 'manual');
+  assert.throws(() => bot.takeOver(m), /nije povezan/);
+  steam.welcome();
+  league.vote(m.id, m.captains.a, 'a');
+  bot.takeOver(m);
+  assert.equal(m.lobby.mode, 'bot');
+  assert.deepEqual(m.votes, {});
+  assert.throws(() => bot.takeOver(m), /već vodi/);
+  await sleep(15);
+  assert.equal(steam.of(7038).length, 1);
+});
+
+class FakeSession extends EventEmitter {
+  constructor(id) { super(); this.id = id; this.refreshToken = 'tajni-token'; }
+  get steamID() { return { getSteamID64: () => this.id }; }
+  async startWithQR() { return { qrChallengeUrl: 'https://s.team/q/1/123' }; }
+  cancelLoginAttempt() { this.cancelled = true; }
+}
+
+test('QR prijava: token ide botu, nalog igrača se odbija, token se ne prikazuje', async () => {
+  const gc = Object.assign(new EventEmitter(), { ready: false, hasToken: false, problem: null, login(t) { this.token = t; this.hasToken = true; } });
+  let session;
+  const make = (id) => () => (session = new FakeSession(id));
+  const login = new BotLogin(gc, { isPlayer: (id) => (id === ids[0] ? 'kone' : null), makeSession: make(BOT) });
+  assert.equal(login.view.state, 'none');
+  await login.start();
+  assert.equal(login.view.state, 'qr');
+  assert.match(login.view.qr, /^<svg/);
+  session.emit('remoteInteraction');
+  assert.equal(login.view.scanned, true);
+  session.emit('authenticated');
+  assert.equal(gc.token, 'tajni-token');
+  assert.equal(login.view.state, 'connecting');
+  assert.ok(!JSON.stringify(login.view).includes('tajni'));
+
+  login.makeSession = make(ids[0]);
+  gc.token = null;
+  await login.start();
+  session.emit('authenticated');
+  assert.equal(gc.token, null);
+  assert.match(login.view.problem, /kone/);
+  await login.start();
+  const old = session;
+  login.cancel();
+  assert.equal(old.cancelled, true);
+  old.emit('timeout');
+  assert.equal(login.view.problem, null);
 });

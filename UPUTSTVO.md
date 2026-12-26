@@ -27,13 +27,17 @@ Bez bota sve radi, samo prvi kapiten ručno pravi lobby, a posle igre oba kapite
 
 ## 3. Uključi bota
 
-Treba mu poseban Steam nalog. Dok je bot upaljen, na tom nalogu niko ne može da igra.
+Treba mu poseban Steam nalog. Dok je bot uključen, sa tog naloga niko ne može da igra.
 
-1. Jednom se prijavi na taj nalog i pokreni Dotu, da prođeš uvodne ekrane.
-2. `npm run bot-login`, pa unesi ime, lozinku i Steam Guard kod. Lozinka se ne čuva, samo token u `data/bot-token`. Taj fajl nikom ne šalji.
-3. `npm start`. Treba da piše `Bot: povezan sa Dotom.`
+1. Na telefonu, u Steam aplikaciji, prijavi se na nalog bota.
+2. Na početnoj strani sajta admin klikne **Uključi bota**. Pojavi se QR kod.
+3. U Steam aplikaciji otvori Steam Guard, skeniraj kod i potvrdi.
 
-Bot napravi lobby, pozove sve igrače, vrati igrača koji sedne u pogrešan tim, izbaci strance, pokrene igru i upiše rezultat. Ako bilo šta zapne, meč sam prelazi na ručni način. Bot vodi jedan meč odjednom, a drugi u isto vreme ide ručno.
+Sajt nikad ne vidi lozinku. Token se čuva na serveru, u fajlu `bot-token` pored baze. Taj fajl nikom ne šalji.
+
+Bot napravi lobby, pozove sve igrače, vrati igrača koji sedne u pogrešan tim, izbaci strance, pokrene igru čim svi sednu i upiše rezultat. Ako bilo šta zapne, meč sam prelazi na ručni način, a dugme **Neka bot napravi lobby** ga vraća botu. Bot vodi jedan meč odjednom, a drugi u isto vreme ide ručno.
+
+Bez telefona može i komandom `npm run bot-login`.
 
 ## 4. Stavi na internet (Railway)
 
@@ -53,11 +57,7 @@ Prvi `railway up` otvara browser da napraviš nalog i pravi projekat. `volume` j
 
 Ako prijava preko Steama ne prolazi, potvrdi nalog na https://railway.com/verify. Nepotvrđenim nalozima Railway ograničava izlaz na internet.
 
-Podešavanja upisuješ na Railwayu, u kartici **Variables**. Imena su ista kao u `.env.example`, a `BASE_URL` i `PORT` preskoči. Za bota:
-
-1. Kod kuće pokreni `npm run bot-login`.
-2. Otvori `data/bot-token` u Notepadu i kopiraj sadržaj u promenljivu `BOT_TOKEN`. Nikom je ne šalji.
-3. Nemoj da držiš istog bota upaljenog i kod kuće i na serveru.
+Podešavanja upisuješ na Railwayu, u kartici **Variables**. Imena su ista kao u `.env.example`, a `BASE_URL` i `PORT` preskoči.
 
 Ako je servis na Railwayu povezan sa GitHub repoom, svaka izmena na grani `main` sama osveži sajt. Bez toga ponovo pokreni `railway up`.
 
