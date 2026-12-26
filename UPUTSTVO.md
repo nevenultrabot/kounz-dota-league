@@ -59,7 +59,7 @@ Podešavanja upisuješ na Railwayu, u kartici **Variables**. Imena su ista kao u
 2. Otvori `data/bot-token` u Notepadu i kopiraj sadržaj u promenljivu `BOT_TOKEN`. Nikom je ne šalji.
 3. Nemoj da držiš istog bota upaljenog i kod kuće i na serveru.
 
-Kad menjaš kod, samo ponovo pokreni `railway up`.
+Ako je servis na Railwayu povezan sa GitHub repoom, svaka izmena na grani `main` sama osveži sajt. Bez toga ponovo pokreni `railway up`.
 
 ## Kako se računa MMR
 
