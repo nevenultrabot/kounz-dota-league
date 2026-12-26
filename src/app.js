@@ -1,5 +1,7 @@
 import express from 'express';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FOREVER, MODES, PICK_ORDER, RuleError } from './league.js';
 import { average, mmrChange } from './mmr.js';
@@ -226,7 +228,9 @@ export function createApp({ db, league, bot = null, botLogin = null, config, ext
   extend?.(app, { signIn, userId });
   // Stranice crta klijent, server za sve šalje isti HTML.
   const root = fileURLToPath(new URL('../public', import.meta.url));
-  app.get(['/leaderboard', '/players/:id'], (req, res) => res.sendFile('index.html', { root }));
+  // Sličica za WhatsApp i Discord mora da ima punu adresu.
+  const page = readFileSync(join(root, 'index.html'), 'utf8').replaceAll('%BASE_URL%', config.baseUrl);
+  app.get(['/', '/index.html', '/leaderboard', '/players/:id'], (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(page));
   app.use(express.static(root, { maxAge: 0 }));
   return app;
 }

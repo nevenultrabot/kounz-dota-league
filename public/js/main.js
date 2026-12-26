@@ -12,7 +12,7 @@ let person = {}; // učitan profil: { id, player, matches, next, stamp }
 // ---------- stranice ----------
 
 const LAYOUT = {
-  home: '<div class="dark band"><div class="wrap"><section id="stage" aria-live="polite"></section><section id="sound"></section><section id="bot"></section></div></div><div class="light page"><div class="wrap columns"><section id="ranking"></section><section id="history"></section></div></div>',
+  home: '<div class="dark band"><div class="wrap"><section id="stage" aria-live="polite"></section><section id="sound"></section><section id="bot"></section></div></div><div class="light page"><div class="wrap columns"><section id="ranking"></section><section id="history"></section></div></div><div class="dark crew"><div class="wrap"><div><h2>Kounzliga</h2><p>Stado se skuplja svako veče.</p></div><img src="/stado.webp" width="1125" height="1140" loading="lazy" alt="Vođa Kounzlige kao čarobnjak sa štapom, okružen ovcama obučenim kao Dota heroji"></div></div>',
   leaderboard: '<div class="dark band"><div class="wrap" id="title"></div></div><div class="light page"><section class="wrap" id="ranking"></section></div>',
   player: '<div class="dark band"><div class="wrap" id="title"></div></div><div class="light page"><section class="wrap" id="profile"></section></div>',
 };

@@ -277,3 +277,19 @@ dialog .btn { min-width: 9.5rem; min-height: 60px; font-size: 1.15rem; }
   header .wrap { column-gap: .6rem; }
   .me .btn.quiet { padding-inline: .2rem; }
 }
+
+/* ---------- slika lige na dnu početne ---------- */
+
+#view > .page { flex: 1; }
+.crew { overflow: hidden; }
+.crew .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; }
+.crew h2 { font-size: clamp(2.4rem, 5.6vw, 4.4rem); font-weight: 720; margin: 0; }
+.crew p { color: var(--soft); font-size: 1.15rem; margin-top: .7rem; }
+/* Ivice se pretapaju u podlogu, da slika ne izgleda nalepljeno. */
+.crew img { display: block; width: 100%; height: auto; justify-self: end;
+  mask-image: linear-gradient(to right, transparent, #000 22%, #000 80%, transparent), linear-gradient(transparent, #000 16%, #000 88%, transparent); mask-composite: intersect;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 22%, #000 80%, transparent), linear-gradient(transparent, #000 16%, #000 88%, transparent); -webkit-mask-composite: source-in; }
+@media (max-width: 760px) {
+  .crew .wrap { grid-template-columns: minmax(0, 1fr); padding-top: 2.6rem; text-align: center; }
+  .crew img { margin-top: -.6rem; }
+}
