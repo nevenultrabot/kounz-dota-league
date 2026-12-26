@@ -145,3 +145,10 @@ summary { cursor: pointer; color: var(--mist); }
 details ol { padding: .5rem 0 0 1.3rem; display: grid; gap: .3rem; }
 tr:has(.manage) td { vertical-align: top; }
 header .badge { background: var(--gold); color: var(--deep); font-weight: 700; font-size: .95rem; line-height: 1; padding: .3rem .5rem; }
+header .brand, header .btn { white-space: nowrap; }
+@media (max-width: 520px) {
+  header { gap: .6rem; }
+  header .brand { font-size: 1.25rem; }
+  header .me { gap: .4rem; }
+  header .me .face, header .me > span:not(.badge) { display: none; }
+}
