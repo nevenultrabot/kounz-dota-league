@@ -1,5 +1,6 @@
 import * as view from './views.js';
 import { connect, loadPlayer, send } from './net.js';
+import { raiseCursor, startCursor } from './cursor.js';
 import { askNotify, play, react, saveSettings, setTitle, settings, soundLocked } from './alerts.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,9 +12,9 @@ let person = {}; // učitan profil: { id, player, matches, next, stamp }
 // ---------- stranice ----------
 
 const LAYOUT = {
-  home: '<section id="stage" aria-live="polite"></section><section id="sound"></section><div class="columns"><section id="ranking"></section><section id="history"></section></div>',
-  leaderboard: '<section id="ranking"></section>',
-  player: '<section id="profile"></section>',
+  home: '<div class="dark band"><div class="wrap"><section id="stage" aria-live="polite"></section><section id="sound"></section></div></div><div class="light page"><div class="wrap columns"><section id="ranking"></section><section id="history"></section></div></div>',
+  leaderboard: '<div class="dark band"><div class="wrap" id="title"></div></div><div class="light page"><section class="wrap" id="ranking"></section></div>',
+  player: '<div class="dark band"><div class="wrap" id="title"></div></div><div class="light page"><section class="wrap" id="profile"></section></div>',
 };
 function routeOf(path) {
   if (path === '/leaderboard') return { name: 'leaderboard' };
@@ -70,7 +71,8 @@ function render() {
   put('sound', view.soundSettings());
   put('ranking', view.ranking(route.name === 'home'));
   put('history', view.history());
-  if (route.name === 'player') { refreshPerson(); put('profile', view.profile(person)); }
+  if (route.name === 'leaderboard') put('title', view.rankingHead());
+  if (route.name === 'player') { refreshPerson(); put('title', view.profileHead(person)); put('profile', view.profile(person)); }
   readyDialog();
   setTitle(route.name === 'leaderboard' ? `Tabela, ${S.league}`
     : route.name === 'player' ? `${person.player?.name ?? 'Profil'}, ${S.league}`
@@ -83,7 +85,7 @@ function readyDialog() {
   const m = view.myMatch();
   if (m?.status !== 'ready') { if (el.open) el.close(); delete last.ready; return; }
   put('ready', view.readyDialog(m));
-  if (!el.open) { el.showModal(); el.querySelector('[data-act^=accept]')?.focus(); }
+  if (!el.open) { el.showModal(); raiseCursor(); el.querySelector('[data-act^=accept]')?.focus(); }
 }
 $('ready').addEventListener('cancel', (e) => e.preventDefault()); // Esc ne sme da sakrije meč
 $('ready').addEventListener('close', () => render()); // browser na drugi Esc ipak zatvori, pa se vrati dok meč čeka
@@ -117,6 +119,7 @@ function toast(text) {
   el.textContent = text;
   if (el.matches(':popover-open')) el.hidePopover();
   el.showPopover(); // iznad svega, i iznad prozora za prihvatanje
+  raiseCursor();
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.hidePopover(), 5000);
 }
@@ -197,6 +200,7 @@ document.addEventListener('change', (e) => { if (e.target.id === 'volume') { pla
 
 // ---------- start ----------
 
+startCursor();
 connect({
   state(next) {
     S = next;

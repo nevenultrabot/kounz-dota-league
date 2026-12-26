@@ -1,8 +1,8 @@
-# Kounz Dota League
+# Kounzliga
 
 **Dota 2 liga za drugare koji uveče igraju međusobno.**
 
-Kounz Dota League skuplja ekipu za inhouse mečeve. Prijaviš se preko Steama, klikneš „Traži meč“ i čim se skupi deset igrača svi prihvate meč i glasaju za mod. Bot pravi lobby u Doti, a posle igre se MMR sam upisuje u tabelu.
+Kounzliga skuplja ekipu za inhouse mečeve. Prijaviš se preko Steama, klikneš „Traži meč“ i čim se skupi deset igrača svi prihvate meč i glasaju za mod. Bot pravi lobby u Doti, a posle igre se MMR sam upisuje u tabelu.
 
 ### Za igrače
 

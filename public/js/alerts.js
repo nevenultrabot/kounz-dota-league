@@ -49,7 +49,7 @@ function desktop(title, body) {
   if (notifyState() !== 'granted' || document.hasFocus()) return;
   try {
     shown?.close();
-    shown = new Notification(title, { body, icon: '/icon.svg', tag: 'liga', renotify: true, requireInteraction: true });
+    shown = new Notification(title, { body, icon: '/icon.png', tag: 'liga', renotify: true, requireInteraction: true });
     shown.onclick = () => { window.focus(); shown?.close(); };
   } catch { /* neki telefoni to dozvoljavaju samo instaliranim aplikacijama */ }
 }

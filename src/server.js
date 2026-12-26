@@ -18,7 +18,7 @@ const railwayUrl = env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOM
 const dataDir = env.DATA_DIR || env.RAILWAY_VOLUME_MOUNT_PATH || 'data';
 const config = {
   baseUrl: (env.BASE_URL || railwayUrl || `http://localhost:${port}`).replace(/\/+$/, ''),
-  leagueName: env.LEAGUE_NAME || 'Inhouse liga',
+  leagueName: env.LEAGUE_NAME || 'Kounzliga',
   joinCode: env.JOIN_CODE?.trim() || '',
   admins: (env.ADMIN_STEAM_IDS || '').split(/[\s,]+/).filter(Boolean),
 };

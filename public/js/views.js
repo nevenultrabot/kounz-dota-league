@@ -22,23 +22,25 @@ const face = (p, small = '') => (p.avatar
   ? `<img class="face ${small}" src="${esc(p.avatar)}" alt="">`
   : `<span class="face ${small}" aria-hidden="true">${esc([...p.name][0]?.toUpperCase())}</span>`);
 const link = (p) => `<a href="/players/${esc(p.id)}">${esc(p.name)}</a>`;
+// K sa dva kraka: dva tima, isto kao beli i svetloplavi tim u meču.
+const LOGO = '<svg viewBox="14 13 38 38" aria-hidden="true"><path fill="#fff" d="M14 13h9v38h-9zM27 30.500 40.500 13H52L38.500 30.500z"/><path fill="#becfd7" d="M27 33.500h11.500L52 51H40.500z"/></svg>';
 const btn = (act, label, { cls = '', confirm = false, disabled = false, pressed } = {}) => `<button class="btn ${cls}" data-act="${esc(act)}" ${confirm ? 'data-confirm' : ''} ${
   disabled ? 'disabled' : ''} ${pressed === undefined ? '' : `aria-pressed="${pressed}"`}>${confirm && ui.armed === act ? 'Klikni opet da potvrdiš' : label}</button>`;
 const clock = (deadline) => `<div class="clock" data-deadline="${deadline}" role="timer" aria-live="off"></div>`;
 const plural = (n) => (n === 1 ? 'igrač' : 'igrača');
 
 const seen = new Set();
-function banner(id, { cls = '', sub, scope = '', remove = false } = {}) {
-  if (!id) return '<li class="banner empty" aria-label="Slobodno mesto"></li>';
+function seat(id, { cls = '', sub, scope = '', remove = false } = {}) {
+  if (!id) return '<li class="seat empty" aria-label="Slobodno mesto"></li>';
   const p = P(id);
   const key = `${scope}:${id}`;
   const fresh = seen.has(key) ? '' : 'just';
   seen.add(key);
-  return `<li class="banner ${cls} ${fresh}">${face(p)}<span class="name">${esc(p.name)}</span><span class="sub">${sub ?? p.mmr}</span>
+  return `<li class="seat ${cls} ${fresh}">${face(p)}<span class="name">${esc(p.name)}</span><span class="sub">${sub ?? p.mmr}</span>
     ${remove ? `<button class="x" data-act="kick:${id}" aria-label="Izbaci ${esc(p.name)} iz reda">×</button>` : ''}</li>`;
 }
-const slots = (ids, size, opt) => `<ul class="banners">${
-  Array.from({ length: size }, (_, i) => banner(ids[i], ids[i] && opt(ids[i]))).join('')}</ul>`;
+const slots = (ids, size, opt) => `<ul class="seats ${size <= 5 ? 'few' : ''}" style="--n:${size}">${
+  Array.from({ length: size }, (_, i) => seat(ids[i], ids[i] && opt(ids[i]))).join('')}</ul>`;
 const head = (title, text, side = '') => `<div class="head"><div><h1>${title}</h1><p>${text}</p></div>${side}</div>`;
 
 // ---------- zaglavlje ----------
@@ -46,10 +48,10 @@ const head = (title, text, side = '') => `<div class="head"><div><h1>${title}</h
 export function top(route) {
   const me = S.me;
   const nav = (href, label, on) => `<a href="${href}" ${on ? 'aria-current="page"' : ''}>${label}</a>`;
-  return `<a class="brand" href="/">${esc(S.league)}</a>
+  return `<div class="wrap"><a class="brand" href="/">${LOGO}${esc(S.league)}</a>
     <nav>${nav('/', 'Igraj', route.name === 'home')}${nav('/leaderboard', 'Tabela', route.name === 'leaderboard')}${
   me ? nav(`/players/${me.id}`, 'Moj profil', route.name === 'player' && route.id === me.id) : ''}</nav>
-    ${me ? `<div class="me">${face(me, 's')}<b>${esc(me.name)}</b>${me.admin ? '<span class="badge">admin</span>' : ''}<span class="mmr">${me.mmr}</span>${btn('logout', 'Odjavi se', { cls: 'quiet' })}</div>` : ''}`;
+    ${me ? `<div class="me">${face(me, 's')}<b>${esc(me.name)}</b>${me.admin ? '<span class="badge">admin</span>' : ''}<span class="mmr">${me.mmr}</span>${btn('logout', 'Odjavi se', { cls: 'quiet' })}</div>` : ''}</div>`;
 }
 
 export function notice(route, online) {
@@ -115,8 +117,8 @@ function voteStage(m, mine) {
 }
 
 function teams(m, opt) {
-  const side = (s) => `<div><div class="team-head ${s}"><h2>${SIDE[s]}</h2><span>${m.stakes ? `prosek ${s === 'a' ? m.stakes.avgA : m.stakes.avgB}, pobeda nosi +${m.stakes[s]}` : ''}</span></div>
-    ${slots(m.teams[s], m.players.length / 2, (id) => ({ scope: `m${m.id}`, cls: s, ...opt(id, s) }))}</div>`;
+  const side = (s) => `<div class="side ${s}"><div class="side-head"><h2>${SIDE[s]}</h2><span>${m.stakes ? `prosek ${s === 'a' ? m.stakes.avgA : m.stakes.avgB}, pobeda nosi +${m.stakes[s]}` : ''}</span></div>
+    ${slots(m.teams[s], m.players.length / 2, (id) => ({ scope: `m${m.id}`, ...opt(id, s) }))}</div>`;
   return `<div class="teams">${side('a')}${side('b')}</div>`;
 }
 const isDraft = (m) => (m.mode ?? 'cd') === 'cd';
@@ -132,7 +134,7 @@ function draftStage(m) {
     <div class="pool"><h2>Slobodni igrači</h2><ul>${[...m.pool].sort((x, y) => P(y).mmr - P(x).mmr).map((id) => {
     const p = P(id);
     const inside = `${face(p, 's')}<span class="name">${esc(p.name)}</span><span>${p.mmr}</span>`;
-    return `<li>${mine ? `<button data-act="pick:${m.id}:${id}" aria-label="Izaberi ${esc(p.name)}, ${p.mmr}">${inside}</button>` : `<div class="p">${inside}</div>`}</li>`;
+    return `<li>${mine ? `<button class="p" data-act="pick:${m.id}:${id}" aria-label="Izaberi ${esc(p.name)}, ${p.mmr}">${inside}</button>` : `<div class="p">${inside}</div>`}</li>`;
   }).join('')}</ul></div>`;
 }
 
@@ -152,7 +154,7 @@ function lobbyStage(m, mine) {
       : `${host} pravi lobby u Doti sa ovim imenom i šifrom, ostali ulaze. Posle igre ${both} potvrde ko je pobedio.`;
   return `${head(title, text)}
     ${teams(m, (id, s) => ({
-    cls: isBot && !live && !joined.has(id) ? `${s} dim` : s,
+    cls: isBot && !live && !joined.has(id) ? 'dim' : '',
     sub: isBot && !live ? (joined.has(id) ? 'u lobbyju' : 'čeka se') : leaderSub(m, id, s),
   }))}
     <div class="lobby">
@@ -161,7 +163,7 @@ function lobbyStage(m, mine) {
       <div class="row">
         ${mine && !live ? '<a class="btn" href="steam://run/570">Pokreni Dotu</a>' : ''}
         ${mine && isBot && !live ? btn(`invite:${m.id}`, 'Pošalji mi poziv ponovo') : ''}
-        ${leader && !isBot ? btn(`vote:${m.id}:a`, 'Pobedio Radiant', { cls: 'a', pressed: vote === 'a' }) + btn(`vote:${m.id}:b`, 'Pobedio Dire', { cls: 'b', pressed: vote === 'b' }) : ''}
+        ${leader && !isBot ? btn(`vote:${m.id}:a`, 'Pobedio Radiant', { pressed: vote === 'a' }) + btn(`vote:${m.id}:b`, 'Pobedio Dire', { pressed: vote === 'b' }) : ''}
         ${leader ? btn(`vote:${m.id}:cancel`, 'Poništi meč', { cls: 'quiet', confirm: true, pressed: vote === 'cancel' }) : ''}
       </div>
       ${resultVotes(m)}
@@ -218,8 +220,10 @@ function manage(id, p) {
   return `<div class="manage">${banned(p) ? `<p class="note">Banovan ${banText(p)}.${reason ? ` Razlog: ${esc(reason)}` : ''}</p>` : ''}
     <input id="reason" maxlength="120" placeholder="Razlog (nije obavezan)" aria-label="Razlog bana" autocomplete="off">
     <div class="row">${BANS.map(([h, label]) => btn(`ban:${id}:${h}`, `Ban ${label}`, { confirm: true })).join('')}
-    ${banned(p) ? btn(`unban:${id}`, 'Skini ban', { cls: 'a' }) : ''}</div></div>`;
+    ${banned(p) ? btn(`unban:${id}`, 'Skini ban') : ''}</div></div>`;
 }
+
+export const rankingHead = () => head('Tabela', `Svi kreću sa ${S.rules.startMmr} MMR. Kad se igra Captains Draft, kapiteni su dvojica sa najviše MMR-a u meču.`);
 
 // Jedna tabela za obe strane: početna prikazuje prvih deset i tebe, /leaderboard sve.
 export function ranking(compact) {
@@ -230,12 +234,12 @@ export function ranking(compact) {
     const tools = S.me?.admin && id !== S.me.id;
     const open = ui.managing === id;
     const games = p.wins + p.losses;
-    return `<tr class="${id === S.me?.id ? 'mine' : ''} ${place <= 2 ? 'lead' : ''}"><td class="n">${place}</td>
+    return `<tr class="${id === S.me?.id ? 'mine' : ''}"><td class="n">${place}</td>
       <td><div class="who">${face(p, 's')}<span>${link(p)}${banned(p) ? `<small>ban ${banText(p)}</small>` : ''}</span>${
   tools ? btn(open ? 'manage:' : `manage:${id}`, open ? 'Zatvori' : 'Upravljaj', { cls: 'quiet' }) : ''}</div>${tools && open ? manage(id, p) : ''}</td>
       <td class="n">${p.wins}</td><td class="n">${p.losses}</td>${compact ? '' : `<td class="n wide">${games ? `${Math.round((100 * p.wins) / games)}%` : ''}</td>`}<td class="n mmr">${p.mmr}</td></tr>`;
   }).join('');
-  const title = compact ? '<h2>Tabela</h2>' : head('Tabela', `Svi kreću sa ${S.rules.startMmr} MMR. Dvojica sa najviše MMR-a u meču su kapiteni kad se igra Captains Draft.`);
+  const title = compact ? '<h2>Tabela</h2>' : '';
   if (!rows) return `${title}<p class="note">Još nema igrača. Prvi koji se prijavi vodi ligu.</p>`;
   return `${title}<table><thead><tr><th class="n">#</th><th>Igrač</th><th class="n">Pobede</th><th class="n">Porazi</th>${
     compact ? '' : '<th class="n wide">Uspešnost</th>'}<th class="n">MMR</th></tr></thead><tbody>${rows}</tbody></table>
@@ -248,29 +252,34 @@ export function history() {
   const names = (m, s) => m.teams[s].map((id) => link(P(id))).join(', ');
   const items = S.history.map((m) => {
     const body = m.winner
-      ? `<div class="row"><b class="won-${m.winner}">Pobedio ${SIDE[m.winner]}</b><span class="plus">±${m.delta}</span></div><p>${names(m, m.winner)}</p><p>protiv: ${names(m, m.winner === 'a' ? 'b' : 'a')}</p>`
+      ? `<div class="row"><b>Pobedio ${SIDE[m.winner]}</b><span class="plus">±${m.delta}</span></div><p>${names(m, m.winner)}</p><p>protiv: ${names(m, m.winner === 'a' ? 'b' : 'a')}</p>`
       : `<div class="row"><b>Poništen</b></div>${m.teams.b.length ? `<p>${names(m, 'a')} protiv: ${names(m, 'b')}</p>` : ''}`;
     const full = m.teams.b.length > 0 && m.teams.a.length === m.teams.b.length;
     const fix = !S.me?.admin || !full ? '' : ui.fixing === m.id
-      ? `<div class="row left">${btn(`result:${m.id}:a`, 'Radiant', { cls: 'a', confirm: true })}${btn(`result:${m.id}:b`, 'Dire', { cls: 'b', confirm: true })}${btn(`result:${m.id}:cancel`, 'Poništi', { confirm: true })}${btn('fix:', 'Odustani', { cls: 'quiet' })}</div>`
+      ? `<div class="row left">${btn(`result:${m.id}:a`, 'Radiant', { confirm: true })}${btn(`result:${m.id}:b`, 'Dire', { confirm: true })}${btn(`result:${m.id}:cancel`, 'Poništi', { confirm: true })}${btn('fix:', 'Odustani', { cls: 'quiet' })}</div>`
       : btn(`fix:${m.id}`, 'Ispravi rezultat', { cls: 'quiet' });
     return `<div class="game">${body}${fix}</div>`;
   }).join('');
   return `<h2>Poslednji mečevi</h2>${items || '<p class="note">Odigrani mečevi se pojavljuju ovde.</p>'}`;
 }
 
-export function profile(data) {
-  if (data.error) return `${head('Nema tog profila', esc(data.error))}<p><a class="btn" href="/leaderboard">Otvori tabelu</a></p>`;
-  if (!data.player) return '<p class="loading">Učitavam profil…</p>';
+export function profileHead(data) {
+  if (data.error) return head('Nema tog profila', esc(data.error), '<a class="btn" href="/leaderboard">Otvori tabelu</a>');
+  if (!data.player) return '<p class="note">Učitavam profil…</p>';
   const p = P(data.player.id) ?? data.player;
-  const place = S.ranking.indexOf(p.id) + 1;
   const games = p.wins + p.losses;
-  const names = (list) => list.map(link).join(', ');
-  const tools = S.me?.admin && p.id !== S.me.id;
   return `<div class="person">${face(p, 'l')}<div><h1>${esc(p.name)}</h1>
-      <p>${place}. mesto, ${p.mmr} MMR. ${games ? `Pobede: ${p.wins}, porazi: ${p.losses}.` : 'Još nije igrao.'}${banned(p) ? ` <span class="won-b">Ban ${banText(p)}.</span>` : ''}</p>
-      <p><a href="https://steamcommunity.com/profiles/${esc(p.id)}" target="_blank" rel="noopener">Steam profil</a></p></div></div>
-    ${tools ? `<div class="tools">${ui.managing === p.id ? btn('manage:', 'Zatvori') + manage(p.id, p) : btn(`manage:${p.id}`, 'Upravljaj igračem')}</div>` : ''}
+    <p>${S.ranking.indexOf(p.id) + 1}. mesto, ${p.mmr} MMR. ${games ? `Pobede: ${p.wins}, porazi: ${p.losses}.` : 'Još nije igrao.'}${banned(p) ? ` Ban ${banText(p)}.` : ''}</p>
+    <p><a href="https://steamcommunity.com/profiles/${esc(p.id)}" target="_blank" rel="noopener">Steam profil</a></p></div></div>`;
+}
+
+export function profile(data) {
+  if (data.error || !data.player) return '';
+  const { id } = data.player;
+  const p = P(id) ?? data.player;
+  const names = (list) => list.map(link).join(', ');
+  const tools = S.me?.admin && id !== S.me.id;
+  return `${tools ? `<div class="tools">${ui.managing === id ? btn('manage:', 'Zatvori') + manage(id, p) : btn(`manage:${id}`, 'Upravljaj igračem')}</div>` : ''}
     <h2>Istorija mečeva</h2>
     ${data.matches.length ? `<ol class="log">${data.matches.map((m) => `<li class="${m.won ? 'w' : 'l'}"><b>${m.won ? 'Pobeda' : 'Poraz'}</b>
       <div><p>${names(m.team)}</p><p>protiv: ${names(m.opponents)}</p></div>
