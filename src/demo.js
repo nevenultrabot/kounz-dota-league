@@ -13,6 +13,7 @@ const speed = Number(process.env.DEMO_SPEED) || 1;
 const db = openDb(':memory:');
 const league = new League(db, { lobbyName: 'Demo liga', readySeconds: 60, pickSeconds: 45 });
 ids.forEach((steamId, i) => league.upsertPlayer({ steamId, name: NAMES[i], approved: true }));
+ids.forEach((id) => league.setMmr(id, 1500 + Math.floor(Math.random() * 5000)));
 
 const later = (ms, fn) => setTimeout(() => { try { fn(); } catch { /* meč je u međuvremenu otišao dalje */ } }, ms / speed);
 const pickRandom = (list) => list[Math.floor(Math.random() * list.length)];

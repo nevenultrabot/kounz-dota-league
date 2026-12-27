@@ -177,8 +177,8 @@ const ACTIONS = {
   },
   mmropen: () => { ui.mmrOpen = true; },
   mmrlater: () => { ui.mmrLater = true; ui.mmrOpen = false; },
-  mmrok: async (player, mmr) => { if (await post('/api/admin/mmr/confirm', { player, mmr: Number(mmr) })) toast(`${S.players[player].name}: MMR je potvrđen.`); },
-  mmrno: async (player) => { if (await post('/api/admin/mmr/reject', { player })) toast(`${S.players[player].name}: MMR nije potvrđen, pa ga sajt ponovo pita.`); },
+  mmrok: async (player, mmr) => { if (await post('/api/admin/mmr/confirm', { player, mmr: Number(mmr) })) toast(`${S.players[player].name}: Dota MMR je potvrđen.`); },
+  mmrno: async (player) => { if (await post('/api/admin/mmr/reject', { player })) toast(`${S.players[player].name}: Dota MMR nije potvrđen, pa ga sajt ponovo pita.`); },
   unban: async (player) => {
     if (!await post('/api/admin/unban', { player })) return;
     toast(`${S.players[player].name} ponovo može da igra.`);
@@ -227,7 +227,7 @@ const FORMS = {
     const { player } = form.dataset;
     const input = form.querySelector('input');
     if (!await post('/api/admin/mmr/set', { player, mmr: Number(input.value) })) return;
-    toast(`${S.players[player].name} sada ima ${Number(input.value)} MMR.`);
+    toast(`${S.players[player].name} sada ima ${Number(input.value)} Dota MMR.`);
     input.value = '';
     ui.managing = null;
     render();
@@ -238,7 +238,7 @@ const FORMS = {
     ui.mmrOpen = false;
     ui.mmrLater = true; // stanje sa servera stiže tren kasnije
     render();
-    toast('Poslato. Admin treba da potvrdi tvoj MMR.');
+    toast('Poslato. Admin treba da potvrdi tvoj Dota MMR.');
   },
   bot: async () => {
     if (!await post('/api/admin/bot', { token: $('bottoken').value })) return;

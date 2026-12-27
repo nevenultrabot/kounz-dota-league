@@ -1,6 +1,6 @@
 # Uputstvo za pokretanje
 
-Queue za 10 igrača (ili manje, za test), kapiteni po najvećem MMR-u u ligi, draft 1-2-2-2-1, automatski lobby u Doti, MMR i tabela.
+Queue za 10 igrača (ili manje, za test), kapiteni po najvećem Dota MMR-u, draft 1-2-2-2-1, automatski lobby u Doti, MMR i tabela.
 
 Treba ti samo [Node.js](https://nodejs.org) verzija 22.13 ili novija.
 
@@ -60,9 +60,9 @@ Podešavanja upisuješ na Railwayu, u kartici **Variables**. Imena su ista kao u
 
 Ako je servis na Railwayu povezan sa GitHub repoom, svaka izmena na grani `main` sama osveži sajt. Bez toga ponovo pokreni `railway up`.
 
-## Kako se računa MMR
+## Kako se računa MMR lige
 
-Svi kreću sa 1000. Uporede se proseci dva tima:
+Svi kreću sa 1000. Dota MMR je odvojen broj, koji potvrđuje admin, i služi samo za kapitene i podelu timova. Posle meča se uporede proseci MMR-a lige dva tima:
 
 | Prosek pobednika u odnosu na protivnika | Promena |
 |---|---|

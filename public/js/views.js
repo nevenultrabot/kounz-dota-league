@@ -29,6 +29,8 @@ const btn = (act, label, { cls = '', confirm = false, disabled = false, pressed 
 const clock = (deadline) => `<div class="clock" data-deadline="${deadline}" role="timer" aria-live="off"></div>`;
 const plural = (n) => (n === 1 ? 'igrač' : 'igrača');
 
+const dota = (p) => p.dota ?? 'bez MMR-a'; // potvrđen Dota MMR
+
 const seen = new Set();
 function seat(id, { cls = '', sub, scope = '', remove = false } = {}) {
   if (!id) return '<li class="seat empty" aria-label="Slobodno mesto"></li>';
@@ -36,7 +38,7 @@ function seat(id, { cls = '', sub, scope = '', remove = false } = {}) {
   const key = `${scope}:${id}`;
   const fresh = seen.has(key) ? '' : 'just';
   seen.add(key);
-  return `<li class="seat ${cls} ${fresh}">${face(p)}<span class="name">${esc(p.name)}</span><span class="sub">${sub ?? p.mmr}</span>
+  return `<li class="seat ${cls} ${fresh}">${face(p)}<span class="name">${esc(p.name)}</span><span class="sub">${sub ?? dota(p)}</span>
     ${remove ? `<button class="x" data-act="kick:${id}" aria-label="Izbaci ${esc(p.name)} iz reda">×</button>` : ''}</li>`;
 }
 const slots = (ids, size, opt) => `<ul class="seats ${size <= 5 ? 'few' : ''}" style="--n:${size}">${
@@ -79,7 +81,7 @@ export function readyDialog(m) {
     <p class="note">Ako odbiješ ili ne klikneš na vreme, ispadaš iz reda.</p>`}`;
 }
 
-// ---------- prijavljen MMR ----------
+// ---------- Dota MMR ----------
 
 const claimOf = (id) => S.claims[id] ?? { status: '' };
 // Pitanje iskače samo dok igrač ne odgovori, i ne usred meča.
@@ -88,11 +90,11 @@ export const canClaim = () => !!S.me?.approved && !myMatch() && claimOf(S.me.id)
 
 export function mmrDialog() {
   const c = claimOf(S.me.id);
-  return `<h1 id="mmr-title">Koliki ti je MMR?</h1>
-    <p>${c.status === 'rejected' ? `Admin nije potvrdio ${c.mmr}. Upiši tačan broj.` : 'Upiši svoj MMR iz Dote.'}</p>
-    <form data-form="mmr"><input id="mmrvalue" inputmode="numeric" pattern="[0-9]{1,5}" maxlength="5" title="Samo broj, na primer 3200" placeholder="npr. 3200" aria-label="Tvoj MMR" autocomplete="off" required>
+  return `<h1 id="mmr-title">Koliki ti je Dota MMR?</h1>
+    <p>${c.status === 'rejected' ? `Admin nije potvrdio ${c.mmr}. Upiši tačan broj.` : 'Po njemu se biraju kapiteni i dele timovi.'}</p>
+    <form data-form="mmr"><input id="mmrvalue" inputmode="numeric" pattern="[0-9]{1,5}" maxlength="5" title="Samo broj, na primer 3200" placeholder="npr. 3200" aria-label="Tvoj Dota MMR" autocomplete="off" required>
     <div class="row"><button class="btn main">Pošalji</button>${btn('mmrlater', 'Kasnije')}</div></form>
-    <p class="note">Dok ga admin ne potvrdi, igraš sa ${S.rules.startMmr}. Ono što do tada dobiješ ili izgubiš ostaje.</p>`;
+    <p class="note">Važi kad ga admin potvrdi. MMR lige je odvojen i svima kreće sa ${S.rules.startMmr}.</p>`;
 }
 
 // Samo za admina: ko čeka potvrdu i koliko će mu posle toga biti.
@@ -100,10 +102,9 @@ export function claims() {
   if (!S.me?.admin) return '';
   const waiting = Object.entries(S.claims).filter(([, c]) => c.status === 'pending');
   if (!waiting.length) return '';
-  return `<div class="claims"><h2>MMR za potvrdu</h2>${waiting.map(([id, c]) => {
+  return `<div class="claims"><h2>Dota MMR za potvrdu</h2>${waiting.map(([id, c]) => {
     const p = P(id);
-    const diff = c.mmr - S.rules.startMmr;
-    return `<div class="claim">${face(p, 's')}<div><b>${link(p)}</b> kaže da ima <b>${c.mmr}</b><small>${p.mmr} ${diff < 0 ? '−' : '+'} ${Math.abs(diff)} = ${p.mmr + diff} MMR</small></div>
+    return `<div class="claim">${face(p, 's')}<div><b>${link(p)}</b> kaže da ima <b>${c.mmr}</b></div>
       <div class="row">${btn(`mmrok:${id}:${c.mmr}`, 'Potvrdi', { cls: 'yes' })}${btn(`mmrno:${id}`, 'Odbij')}</div></div>`;
   }).join('')}</div>`;
 }
@@ -152,24 +153,24 @@ function voteStage(m, mine) {
 }
 
 function teams(m, opt) {
-  const side = (s) => `<div class="side ${s}"><div class="side-head"><h2>${SIDE[s]}</h2><span>${m.stakes ? `prosek ${s === 'a' ? m.stakes.avgA : m.stakes.avgB}, pobeda nosi +${m.stakes[s]}` : ''}</span></div>
+  const side = (s) => `<div class="side ${s}"><div class="side-head"><h2>${SIDE[s]}</h2><span>${m.stakes ? `pobeda nosi +${m.stakes[s]}` : ''}</span></div>
     ${slots(m.teams[s], m.players.length / 2, (id) => ({ scope: `m${m.id}`, ...opt(id, s) }))}</div>`;
   return `<div class="teams">${side('a')}${side('b')}</div>`;
 }
 const isDraft = (m) => (m.mode ?? 'cd') === 'cd';
-const leaderSub = (m, id, s) => (id === m.captains[s] ? `${isDraft(m) ? 'kapiten' : 'predstavnik'}<br>${P(id).mmr}` : undefined);
+const leaderSub = (m, id, s) => (id === m.captains[s] ? `${isDraft(m) ? 'kapiten' : 'predstavnik'}<br>${dota(P(id))}` : undefined);
 const tie = (m) => (m.modeTie ? ` Glasanje je bilo nerešeno, žreb je odlučio.` : '');
 
 function draftStage(m) {
   const captain = m.captains[m.side];
   const mine = S.me?.id === captain;
   return `${head(mine ? 'Ti biraš' : `Bira ${esc(P(captain).name)}`,
-    `${SIDE[m.side]} sada uzima ${m.picksLeft === 2 ? 'dva igrača' : 'jednog igrača'}. Ako vreme istekne, ide igrač sa najvećim MMR-om.${tie(m)}`, clock(m.deadline))}
+    `${SIDE[m.side]} sada uzima ${m.picksLeft === 2 ? 'dva igrača' : 'jednog igrača'}. Ako vreme istekne, ide igrač sa najvećim Dota MMR-om.${tie(m)}`, clock(m.deadline))}
     ${teams(m, (id, s) => ({ sub: leaderSub(m, id, s) }))}
-    <div class="pool"><h2>Slobodni igrači</h2><ul>${[...m.pool].sort((x, y) => P(y).mmr - P(x).mmr).map((id) => {
+    <div class="pool"><h2>Slobodni igrači</h2><ul>${[...m.pool].sort((x, y) => (P(y).dota ?? 0) - (P(x).dota ?? 0)).map((id) => {
     const p = P(id);
-    const inside = `${face(p, 's')}<span class="name">${esc(p.name)}</span><span>${p.mmr}</span>`;
-    return `<li>${mine ? `<button class="p" data-act="pick:${m.id}:${id}" aria-label="Izaberi ${esc(p.name)}, ${p.mmr}">${inside}</button>` : `<div class="p">${inside}</div>`}</li>`;
+    const inside = `${face(p, 's')}<span class="name">${esc(p.name)}</span><span>${p.dota ?? '?'}</span>`;
+    return `<li>${mine ? `<button class="p" data-act="pick:${m.id}:${id}" aria-label="Izaberi ${esc(p.name)}, ${dota(p)}">${inside}</button>` : `<div class="p">${inside}</div>`}</li>`;
   }).join('')}</ul></div>`;
 }
 
@@ -184,7 +185,7 @@ function lobbyStage(m, mine) {
   const host = esc(P(m.captains.a).name);
   const mode = S.rules.modes[m.mode ?? 'cd'];
   const title = live ? 'Igra je u toku' : isBot ? 'Uđi u lobby' : 'Timovi su spremni';
-  const text = live && isBot ? 'Kad se igra završi, rezultat i MMR se upisuju sami.'
+  const text = live && isBot ? 'Kad se igra završi, rezultat i MMR lige se upisuju sami.'
     : isBot ? `Dota mora da bude upaljena, u glavnom meniju. Prihvati poziv i sedi u svoj tim. Ušlo ${joined.size} od ${m.players.length}. Igra kreće kad svi sednu.`
       : `${host} pravi lobby u Doti sa ovim imenom i šifrom, ostali ulaze. Posle igre ${both} potvrde ko je pobedio.`;
   return `${head(title, text)}
@@ -272,8 +273,8 @@ export function soundSettings() {
 
 // Admin upisuje koliko igrač sada ima, bez čekanja da ga igrač prijavi.
 function mmrTools(id, p) {
-  return `<form class="join" data-form="setmmr" data-player="${esc(id)}"><input id="setmmr-${esc(id)}" inputmode="numeric" pattern="[0-9]{1,5}" maxlength="5" title="Samo broj, na primer 3200" placeholder="Novi MMR (sada ${p.mmr})" aria-label="Novi MMR za ${esc(p.name)}" autocomplete="off" required><button class="btn">Sačuvaj MMR</button>
-    ${claimOf(id).status === 'confirmed' ? btn(`mmrno:${id}`, 'Vrati na početni', { cls: 'quiet', confirm: true }) : ''}</form>`;
+  return `<form class="join" data-form="setmmr" data-player="${esc(id)}"><input id="setmmr-${esc(id)}" inputmode="numeric" pattern="[0-9]{1,5}" maxlength="5" title="Samo broj, na primer 3200" placeholder="Dota MMR${p.dota ? ` (sada ${p.dota})` : ''}" aria-label="Dota MMR za ${esc(p.name)}" autocomplete="off" required><button class="btn">Sačuvaj MMR</button>
+    ${claimOf(id).status === 'confirmed' ? btn(`mmrno:${id}`, 'Poništi', { cls: 'quiet', confirm: true }) : ''}</form>`;
 }
 
 function banTools(id, p) {
@@ -284,7 +285,7 @@ function banTools(id, p) {
     ${banned(p) ? btn(`unban:${id}`, 'Skini ban') : ''}</div>`;
 }
 
-export const rankingHead = () => head('Tabela', `Dok admin ne potvrdi tvoj MMR, igraš sa ${S.rules.startMmr}. Kad se igra Captains Draft, kapiteni su dvojica sa najviše MMR-a u meču.`);
+export const rankingHead = () => head('Tabela', `MMR lige svima kreće sa ${S.rules.startMmr} i menja se posle svakog meča. Po Dota MMR-u se biraju kapiteni i dele timovi.`);
 
 // Jedna tabela za obe strane: početna prikazuje prvih deset i tebe, /leaderboard sve.
 export function ranking(compact) {
@@ -298,12 +299,12 @@ export function ranking(compact) {
     return `<tr class="${id === S.me?.id ? 'mine' : ''}"><td class="n">${place}</td>
       <td><div class="who">${face(p, 's')}<span>${link(p)}${banned(p) ? `<small>ban ${banText(p)}</small>` : ''}</span>${
   tools ? btn(open ? 'manage:' : `manage:${id}`, open ? 'Zatvori' : 'Upravljaj', { cls: 'quiet' }) : ''}</div>${tools && open ? `<div class="manage">${mmrTools(id, p)}${id === S.me.id ? '' : banTools(id, p)}</div>` : ''}</td>
-      <td class="n">${p.wins}</td><td class="n">${p.losses}</td>${compact ? '' : `<td class="n wide">${games ? `${Math.round((100 * p.wins) / games)}%` : ''}</td>`}<td class="n mmr">${p.mmr}</td></tr>`;
+      <td class="n">${p.wins}</td><td class="n">${p.losses}</td>${compact ? '' : `<td class="n wide">${p.dota ?? ''}</td><td class="n wide">${games ? `${Math.round((100 * p.wins) / games)}%` : ''}</td>`}<td class="n mmr">${p.mmr}</td></tr>`;
   }).join('');
   const title = compact ? '<h2>Tabela</h2>' : '';
   if (!rows) return `${title}<p class="note">Još nema igrača. Prvi koji se prijavi vodi ligu.</p>`;
   return `${title}<table><thead><tr><th class="n">#</th><th>Igrač</th><th class="n">Pobede</th><th class="n">Porazi</th>${
-    compact ? '' : '<th class="n wide">Uspešnost</th>'}<th class="n">MMR</th></tr></thead><tbody>${rows}</tbody></table>
+    compact ? '' : '<th class="n wide">Dota MMR</th><th class="n wide">Uspešnost</th>'}<th class="n">MMR lige</th></tr></thead><tbody>${rows}</tbody></table>
     ${compact && all.length > COMPACT ? '<p class="more"><a href="/leaderboard">Cela tabela</a></p>' : ''}`;
 }
 
@@ -326,7 +327,7 @@ export function history() {
 
 function ownClaim() {
   const c = claimOf(S.me.id);
-  return `<div class="row own">${c.status === 'pending' ? `<span class="note">Prijavio si ${c.mmr} MMR, čeka se admin.</span>${btn('mmropen', 'Promeni')}` : btn('mmropen', 'Upiši svoj MMR')}</div>`;
+  return `<div class="row own">${c.status === 'pending' ? `<span class="note">Prijavio si ${c.mmr} Dota MMR, čeka se admin.</span>${btn('mmropen', 'Promeni')}` : btn('mmropen', 'Upiši svoj Dota MMR')}</div>`;
 }
 
 export function profileHead(data) {
@@ -335,7 +336,7 @@ export function profileHead(data) {
   const p = P(data.player.id) ?? data.player;
   const games = p.wins + p.losses;
   return `<div class="person">${face(p, 'l')}<div><div class="row"><h1>${esc(p.name)}</h1><a class="steam" href="https://steamcommunity.com/profiles/${esc(p.id)}" target="_blank" rel="noopener" aria-label="Steam profil" title="Steam profil"></a></div>
-    <p>${S.ranking.indexOf(p.id) + 1}. mesto, ${p.mmr} MMR. ${games ? `Pobede: ${p.wins}, porazi: ${p.losses}.` : 'Još nije igrao.'}${banned(p) ? ` Ban ${banText(p)}.` : ''}</p>${p.id === S.me?.id && canClaim() ? ownClaim() : ''}</div></div>`;
+    <p>${S.ranking.indexOf(p.id) + 1}. mesto, ${p.mmr} MMR lige${p.dota ? `, ${p.dota} Dota MMR` : ''}. ${games ? `Pobede: ${p.wins}, porazi: ${p.losses}.` : 'Još nije igrao.'}${banned(p) ? ` Ban ${banText(p)}.` : ''}</p>${p.id === S.me?.id && canClaim() ? ownClaim() : ''}</div></div>`;
 }
 
 export function profile(data) {

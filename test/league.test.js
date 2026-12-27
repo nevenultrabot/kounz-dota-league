@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FOREVER, League, RuleError } from '../src/league.js';
+import { FOREVER, League, RuleError, dotaMmr } from '../src/league.js';
 import { mmrChange } from '../src/mmr.js';
 
 function setup(n = 12, options = {}) {
@@ -16,7 +16,7 @@ function setup(n = 12, options = {}) {
   for (const id of ids) league.upsertPlayer({ steamId: id, name: id, approved: true });
   return { db, league, ids, clock };
 }
-const setMmr = (db, id, mmr) => db.prepare('UPDATE players SET mmr = ? WHERE steam_id = ?').run(mmr, id);
+const setMmr = (db, id, mmr) => db.prepare("UPDATE players SET mmr_claim = ?, mmr_status = 'confirmed' WHERE steam_id = ?").run(mmr, id);
 const only = (league) => [...league.matches.values()][0];
 function toDraft(league, ids) {
   for (const id of ids.slice(0, 10)) league.join(id);
@@ -249,47 +249,51 @@ test('nalog bez mečeva može da postane bot i nestaje iz tabele', () => {
   assert.throws(() => league.join('p2'), RuleError);
 });
 
-test('prijavljen MMR: menja početni tek kad admin potvrdi, a osvojeno ostaje', () => {
+test('Dota MMR važi tek kad ga admin potvrdi i ne dira MMR lige', () => {
   const { league, ids } = setup(3, { matchSize: 2, readySeconds: 0 });
+  const dota = () => dotaMmr(league.player('p0'));
   for (const bad of [0, -5, 20_001, 3.5, NaN]) assert.throws(() => league.claimMmr('p0', bad), RuleError);
   league.claimMmr('p0', 4200);
-  assert.equal(league.player('p0').mmr, 1000);
-  league.join('p0'); league.join('p1');
-  const m = only(league);
-  league.setResult(m.id, m.teams.a.includes('p0') ? 'a' : 'b');
-  assert.equal(league.player('p0').mmr, 1025);
+  assert.equal(dota(), null);
   assert.throws(() => league.confirmMmr('p0', 4000), RuleError);
   league.confirmMmr('p0', 4200);
-  assert.equal(league.player('p0').mmr, 4225);
-  assert.throws(() => league.confirmMmr('p0', 4200), RuleError);
+  assert.equal(dota(), 4200);
+  assert.equal(league.player('p0').mmr, 1000);
   assert.throws(() => league.claimMmr('p0', 9000), /već potvrđen/);
-  // Ispravka starog meča posle potvrde skida samo ono što je meč doneo.
-  league.setResult(m.id, 'cancel');
-  assert.equal(league.player('p0').mmr, 4200);
-  league.rejectMmr('p0');
-  assert.equal(league.player('p0').mmr, 1000);
-  league.claimMmr('p0', 600);
-  league.rejectMmr('p0');
-  assert.equal(league.player('p0').mmr, 1000);
-  league.claimMmr('p0', 600);
-  league.confirmMmr('p0', 600);
-  assert.equal(league.player('p0').mmr, 600);
-  assert.throws(() => league.rejectMmr(ids[2]), RuleError);
-});
-
-test('admin upisuje MMR direktno, a poništavanje vraća početni uz osvojeno', () => {
-  const { league } = setup(3, { matchSize: 2, readySeconds: 0 });
   league.join('p0'); league.join('p1');
   const m = only(league);
   league.setResult(m.id, m.teams.a.includes('p0') ? 'a' : 'b');
-  league.claimMmr('p0', 9999);
-  league.setMmr('p0', 3500);
-  assert.equal(league.player('p0').mmr, 3500);
-  assert.throws(() => league.claimMmr('p0', 5000), /već potvrđen/);
-  league.setMmr('p0', 3600);
-  assert.equal(league.player('p0').mmr, 3600);
+  assert.deepEqual([league.player('p0').mmr, league.player('p1').mmr, dota()], [1025, 975, 4200]);
   league.rejectMmr('p0');
-  assert.equal(league.player('p0').mmr, 1025);
-  for (const bad of [0, 20_001, NaN]) assert.throws(() => league.setMmr('p0', bad), RuleError);
+  assert.deepEqual([league.player('p0').mmr, dota()], [1025, null]);
+  league.setMmr('p0', 3500);
+  assert.deepEqual([league.player('p0').mmr, dota()], [1025, 3500]);
+  assert.throws(() => league.rejectMmr(ids[2]), RuleError);
+  assert.throws(() => league.setMmr('p0', 0), RuleError);
   assert.throws(() => league.setMmr('nema', 1000), RuleError);
+});
+
+test('kapiteni idu po Dota MMR-u, a ne po MMR-u lige; bez potvrđenog nema kapitena', () => {
+  for (let i = 0; i < 20; i++) {
+    const { league, db, ids } = setup(10);
+    db.exec("UPDATE players SET mmr = 1900 WHERE steam_id = 'p5'"); // prvi u ligi
+    league.setMmr('p2', 7000); league.setMmr('p8', 900);
+    league.claimMmr('p4', 9000); // čeka potvrdu
+    assert.deepEqual(toDraft(league, ids).captains, { a: 'p2', b: 'p8' });
+  }
+});
+
+test('stara baza: potvrđen Dota MMR se jednom izdvoji iz MMR-a lige', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'liga-')), 'x.db');
+  const db = openDb(file);
+  const league = new League(db);
+  for (const id of ['a', 'b', 'c']) league.upsertPlayer({ steamId: id, name: id, approved: true });
+  db.exec("PRAGMA user_version = 0; UPDATE players SET mmr = 6725, mmr_claim = 6700, mmr_status = 'confirmed' WHERE steam_id = 'a'; UPDATE players SET mmr_claim = 5000, mmr_status = 'pending' WHERE steam_id = 'b'");
+  db.close();
+  for (let i = 0; i < 2; i++) {
+    const again = openDb(file);
+    const l = new League(again);
+    assert.deepEqual(['a', 'b', 'c'].map((id) => [l.player(id).mmr, dotaMmr(l.player(id))]), [[1025, 6700], [1000, null], [1000, null]]);
+    again.close();
+  }
 });

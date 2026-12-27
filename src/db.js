@@ -54,11 +54,15 @@ export function openDb(path) {
   const has = new Set(db.prepare('PRAGMA table_info(players)').all().map((c) => c.name));
   if (!has.has('banned_until')) db.exec('ALTER TABLE players ADD COLUMN banned_until INTEGER');
   if (!has.has('ban_reason')) db.exec("ALTER TABLE players ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''");
-  // MMR koji je igrač sam prijavio i dokle je stigla potvrda: '', pending, rejected, confirmed.
+  // Dota MMR koji je igrač prijavio i dokle je stigla potvrda: '', pending, rejected, confirmed.
   if (!has.has('mmr_claim')) db.exec("ALTER TABLE players ADD COLUMN mmr_claim INTEGER; ALTER TABLE players ADD COLUMN mmr_status TEXT NOT NULL DEFAULT ''");
   if (!db.prepare('PRAGMA table_info(queue)').all().some((c) => c.name === 'joined_at')) {
     db.exec('ALTER TABLE queue ADD COLUMN joined_at INTEGER NOT NULL DEFAULT 0');
     db.prepare('UPDATE queue SET joined_at = ?').run(Date.now());
+  }
+  // Verzija 1: potvrđen Dota MMR je ranije bio uračunat u MMR lige. Sada su odvojeni, pa se ovde jednom oduzme.
+  if (db.prepare('PRAGMA user_version').get().user_version < 1) {
+    db.exec("BEGIN; UPDATE players SET mmr = mmr - (mmr_claim - 1000) WHERE mmr_status = 'confirmed'; PRAGMA user_version = 1; COMMIT");
   }
   // Mečevi odigrani pre nego što je postojala tabela match_players.
   const missing = db.prepare("SELECT * FROM matches WHERE status = 'finished' AND id NOT IN (SELECT match_id FROM match_players)").all();

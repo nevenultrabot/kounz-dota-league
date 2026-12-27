@@ -29,7 +29,7 @@ Pravila su u `src/league.js`, podela timova u `src/teams.js`, formula za MMR u `
 
 | Tabela | Šta čuva |
 |---|---|
-| `players` | SteamID, ime, slika, MMR, prijavljen MMR i status potvrde, pobede, porazi, ban |
+| `players` | SteamID, ime, slika, MMR lige, Dota MMR (`mmr_claim`) i status potvrde, pobede, porazi, ban |
 | `queue` | ko čeka i kojim redom |
 | `matches` | faza, pobednik, promena MMR-a i `state` (JSON): ko je prihvatio, glasovi, mod, timovi, rok |
 | `match_players` | po jedan red za svakog igrača u završenom meču: tim, ishod, promena MMR-a. Iz ovoga se crta profil. |
@@ -45,7 +45,7 @@ Glasovi žive u `matches.state`, jer važe samo dok meč traje i menjaju se zaje
 | Neko ne klikne na vreme | Ispada iz reda. Vraćaju se oni koji su prihvatili. |
 | Nerešeno glasanje | Žreb samo između izjednačenih modova. |
 | Neko ne glasa | Broje se pristigli glasovi. Ako niko ne glasa, igra se All Pick. |
-| Kapiten ne bira | Posle isteka vremena ide slobodan igrač sa najvećim MMR-om. |
+| Kapiten ne bira | Posle isteka vremena ide slobodan igrač sa najvećim Dota MMR-om. |
 | Neko zatvori tab | Mesto mu ostaje, a rokovi teku. Kad se vrati, vidi trenutno stanje. |
 | Klik stigne prekasno ili dvaput | Server ga odbije ili ignoriše. |
 | Server se restartuje usred meča | Stanje se učita iz baze, a rok se produži na bar 20 sekundi. |

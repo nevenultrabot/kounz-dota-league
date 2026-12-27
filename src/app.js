@@ -3,7 +3,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FOREVER, MODES, PICK_ORDER, RuleError } from './league.js';
+import { FOREVER, MODES, PICK_ORDER, RuleError, dotaMmr } from './league.js';
 import { average, mmrChange } from './mmr.js';
 import { fetchProfile, loginUrl, verifyLogin } from './steam-auth.js';
 
@@ -73,7 +73,7 @@ export function createApp({ db, league, bot = null, botLogin = null, config, ext
 
   // ---------- stanje za ekran ----------
 
-  const show = (p) => ({ id: p.steam_id, name: p.name, avatar: p.avatar, mmr: p.mmr, wins: p.wins, losses: p.losses, bannedUntil: p.banned_until ?? null });
+  const show = (p) => ({ id: p.steam_id, name: p.name, avatar: p.avatar, mmr: p.mmr, dota: dotaMmr(p), wins: p.wins, losses: p.losses, bannedUntil: p.banned_until ?? null });
 
   // Koliko nosi pobeda jednog, a koliko drugog tima.
   function stakes(m) {
@@ -112,7 +112,7 @@ export function createApp({ db, league, bot = null, botLogin = null, config, ext
       // Razlog bana vide samo admin i sam igrač.
       banReasons: Object.fromEntries((admin ? league.leaderboard() : p ? [p] : [])
         .filter((x) => x.banned_until && x.ban_reason).map((x) => [x.steam_id, x.ban_reason])),
-      // Prijavljen MMR vidi admin za sve, a igrač samo za sebe.
+      // Prijavljen Dota MMR vidi admin za sve, a igrač samo za sebe.
       claims: Object.fromEntries((admin ? league.leaderboard() : p ? [p] : [])
         .filter((x) => x.mmr_status).map((x) => [x.steam_id, { mmr: x.mmr_claim, status: x.mmr_status }])),
       now: Date.now(),

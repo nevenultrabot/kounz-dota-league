@@ -22,6 +22,9 @@ const ACTIVE = ['ready', 'vote', 'draft', 'lobby', 'live'];
 // Greška koju igrač sme da vidi.
 export class RuleError extends Error {}
 
+// Potvrđen Dota MMR, ili null dok ga admin ne potvrdi.
+export const dotaMmr = (p) => (p.mmr_status === 'confirmed' ? p.mmr_claim : null);
+
 function checkMmr(value) {
   if (!Number.isInteger(value) || value < 1 || value > MAX_MMR) throw new RuleError(`Upiši MMR kao broj od 1 do ${MAX_MMR}.`);
 }
@@ -66,42 +69,39 @@ export class League extends EventEmitter {
     this.#changed();
   }
 
-  // ---------- prijavljen MMR ----------
+  // ---------- Dota MMR ----------
+  // Odvojen je od MMR-a lige: po njemu se biraju kapiteni i dele timovi, a mečevi u ligi ga ne menjaju.
 
-  // Igrač kaže koliki mu je MMR. Dok admin ne potvrdi, igra sa početnim.
+  // Igrač kaže koliki mu je. Važi tek kad admin potvrdi.
   claimMmr(id, value) {
     checkMmr(value);
-    if (this.player(id).mmr_status === 'confirmed') throw new RuleError('Tvoj MMR je već potvrđen.');
-    this.db.prepare("UPDATE players SET mmr_claim = ?, mmr_status = 'pending' WHERE steam_id = ?").run(value, id);
-    this.#changed();
+    if (this.player(id).mmr_status === 'confirmed') throw new RuleError('Tvoj Dota MMR je već potvrđen.');
+    this.#saveMmr(id, value, 'pending');
   }
 
-  // Prijavljen MMR zamenjuje početni, a sve što je u međuvremenu dobijeno ili izgubljeno ostaje.
   // `value` je broj koji je admin video, da ne potvrdi nešto što je igrač upravo promenio.
   confirmMmr(id, value) {
     const p = this.player(id);
     if (p?.mmr_status !== 'pending' || p.mmr_claim !== value) throw new RuleError('Taj zahtev se u međuvremenu promenio. Pogledaj ponovo.');
-    this.db.prepare("UPDATE players SET mmr = mmr + ?, mmr_status = 'confirmed' WHERE steam_id = ?").run(value - this.opt.startMmr, id);
-    this.#changed();
+    this.#saveMmr(id, value, 'confirmed');
   }
 
-  // Admin sam upisuje koliko igrač sada ima. Važi kao potvrđeno, pa se igrač više ne pita.
-  // U `mmr_claim` ide početni MMR koji uz dosadašnje mečeve daje taj broj, da poništavanje i dalje radi.
+  // Admin sam upisuje broj. Važi kao potvrđeno, pa se igrač više ne pita.
   setMmr(id, value) {
     checkMmr(value);
-    const p = this.player(id);
-    if (!p) throw new RuleError('Igrač ne postoji.');
-    const start = p.mmr_status === 'confirmed' ? p.mmr_claim : this.opt.startMmr;
-    this.db.prepare("UPDATE players SET mmr = ?, mmr_claim = ?, mmr_status = 'confirmed' WHERE steam_id = ?").run(value, start + value - p.mmr, id);
-    this.#changed();
+    if (!this.player(id)) throw new RuleError('Igrač ne postoji.');
+    this.#saveMmr(id, value, 'confirmed');
   }
 
   // Odbija zahtev ili poništava već datu potvrdu. Igrač posle može da upiše drugi broj.
   rejectMmr(id) {
     const p = this.player(id);
     if (!['pending', 'confirmed'].includes(p?.mmr_status)) throw new RuleError('Taj igrač nema prijavljen MMR.');
-    const back = p.mmr_status === 'confirmed' ? p.mmr_claim - this.opt.startMmr : 0;
-    this.db.prepare("UPDATE players SET mmr = mmr - ?, mmr_status = 'rejected' WHERE steam_id = ?").run(back, id);
+    this.#saveMmr(id, p.mmr_claim, 'rejected');
+  }
+
+  #saveMmr(id, value, status) {
+    this.db.prepare('UPDATE players SET mmr_claim = ?, mmr_status = ? WHERE steam_id = ?').run(value, status, id);
     this.#changed();
   }
 
@@ -270,7 +270,11 @@ export class League extends EventEmitter {
   }
 
   #shuffle(m) {
-    m.teams = balancedTeams(m.players.map((id) => ({ id, mmr: this.player(id).mmr })), this.opt.random);
+    // Ko nema potvrđen Dota MMR računa se kao prosek ostalih u meču, da ne pokvari podelu.
+    const list = m.players.map((id) => ({ id, mmr: dotaMmr(this.player(id)) }));
+    const known = list.filter((p) => p.mmr !== null).map((p) => p.mmr);
+    const usual = known.length ? average(known) : 0;
+    m.teams = balancedTeams(list.map((p) => ({ id: p.id, mmr: p.mmr ?? usual })), this.opt.random);
     // Bez kapitena: najbolje rangiran iz svakog tima samo pravi lobby i potvrđuje rezultat.
     m.captains = { a: this.#byRank(m.teams.a)[0], b: this.#byRank(m.teams.b)[0] };
     this.#openLobby(m);
@@ -279,8 +283,8 @@ export class League extends EventEmitter {
   // ---------- draft ----------
 
   #byRank(ids) {
-    // Najveći MMR prvi; kod istog MMR-a odlučuje slučaj.
-    const list = ids.map((id) => ({ id, mmr: this.player(id).mmr }));
+    // Najveći Dota MMR prvi, a bez potvrđenog poslednji. Kod istog odlučuje slučaj.
+    const list = ids.map((id) => ({ id, mmr: dotaMmr(this.player(id)) ?? 0 }));
     for (let i = list.length - 1; i > 0; i--) {
       const j = this.opt.random(i + 1);
       [list[i], list[j]] = [list[j], list[i]];
