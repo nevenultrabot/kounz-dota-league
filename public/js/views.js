@@ -49,7 +49,7 @@ export function top(route) {
   const me = S.me;
   const nav = (href, label, on) => `<a href="${href}" ${on ? 'aria-current="page"' : ''}>${label}</a>`;
   return `<div class="wrap"><a class="brand" href="/" aria-label="${esc(S.league)}">${LOGO}${esc(S.league.replace(/^K/, ''))}</a>
-    <nav>${nav('/', 'Que', route.name === 'home')}${nav('/leaderboard', 'Tabela', route.name === 'leaderboard')}</nav>${waiting()}
+    <nav>${nav('/', 'Queue', route.name === 'home')}${nav('/leaderboard', 'Tabela', route.name === 'leaderboard')}</nav>${waiting()}
     ${me ? `<div class="me"><a href="/players/${me.id}" aria-label="Moj profil" title="Moj profil" ${route.name === 'player' && route.id === me.id ? 'aria-current="page"' : ''}>${face(me, 's')}<b>${esc(me.name)}</b></a>${me.admin ? '<span class="badge">admin</span>' : ''}<span class="mmr">${me.mmr}</span>${btn('logout', 'Odjavi se', { cls: 'quiet' })}</div>` : ''}</div>`;
 }
 
