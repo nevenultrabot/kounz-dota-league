@@ -270,13 +270,18 @@ export function soundSettings() {
 
 // ---------- tabela ----------
 
-function manage(id, p) {
+// Admin upisuje koliko igrač sada ima, bez čekanja da ga igrač prijavi.
+function mmrTools(id, p) {
+  return `<form class="join" data-form="setmmr" data-player="${esc(id)}"><input id="setmmr-${esc(id)}" inputmode="numeric" pattern="[0-9]{1,5}" maxlength="5" title="Samo broj, na primer 3200" placeholder="Novi MMR (sada ${p.mmr})" aria-label="Novi MMR za ${esc(p.name)}" autocomplete="off" required><button class="btn">Sačuvaj MMR</button>
+    ${claimOf(id).status === 'confirmed' ? btn(`mmrno:${id}`, 'Vrati na početni', { cls: 'quiet', confirm: true }) : ''}</form>`;
+}
+
+function banTools(id, p) {
   const reason = S.banReasons[id];
-  return `<div class="manage">${banned(p) ? `<p class="note">Banovan ${banText(p)}.${reason ? ` Razlog: ${esc(reason)}` : ''}</p>` : ''}
-    <input id="reason" maxlength="120" placeholder="Razlog (nije obavezan)" aria-label="Razlog bana" autocomplete="off">
+  return `${banned(p) ? `<p class="note">Banovan ${banText(p)}.${reason ? ` Razlog: ${esc(reason)}` : ''}</p>` : ''}
+    <input id="reason" maxlength="120" placeholder="Razlog bana (nije obavezan)" aria-label="Razlog bana" autocomplete="off">
     <div class="row">${BANS.map(([h, label]) => btn(`ban:${id}:${h}`, `Ban ${label}`, { confirm: true })).join('')}
-    ${banned(p) ? btn(`unban:${id}`, 'Skini ban') : ''}</div>
-    ${claimOf(id).status === 'confirmed' ? `<div class="row">${btn(`mmrno:${id}`, `Poništi potvrđen MMR (${claimOf(id).mmr})`, { confirm: true })}</div>` : ''}</div>`;
+    ${banned(p) ? btn(`unban:${id}`, 'Skini ban') : ''}</div>`;
 }
 
 export const rankingHead = () => head('Tabela', `Dok admin ne potvrdi tvoj MMR, igraš sa ${S.rules.startMmr}. Kad se igra Captains Draft, kapiteni su dvojica sa najviše MMR-a u meču.`);
@@ -287,12 +292,12 @@ export function ranking(compact) {
   const list = compact ? all.filter((r) => r.place <= COMPACT || r.id === S.me?.id) : all;
   const rows = list.map(({ id, place }) => {
     const p = P(id);
-    const tools = S.me?.admin && id !== S.me.id;
+    const tools = S.me?.admin;
     const open = ui.managing === id;
     const games = p.wins + p.losses;
     return `<tr class="${id === S.me?.id ? 'mine' : ''}"><td class="n">${place}</td>
       <td><div class="who">${face(p, 's')}<span>${link(p)}${banned(p) ? `<small>ban ${banText(p)}</small>` : ''}</span>${
-  tools ? btn(open ? 'manage:' : `manage:${id}`, open ? 'Zatvori' : 'Upravljaj', { cls: 'quiet' }) : ''}</div>${tools && open ? manage(id, p) : ''}</td>
+  tools ? btn(open ? 'manage:' : `manage:${id}`, open ? 'Zatvori' : 'Upravljaj', { cls: 'quiet' }) : ''}</div>${tools && open ? `<div class="manage">${mmrTools(id, p)}${id === S.me.id ? '' : banTools(id, p)}</div>` : ''}</td>
       <td class="n">${p.wins}</td><td class="n">${p.losses}</td>${compact ? '' : `<td class="n wide">${games ? `${Math.round((100 * p.wins) / games)}%` : ''}</td>`}<td class="n mmr">${p.mmr}</td></tr>`;
   }).join('');
   const title = compact ? '<h2>Tabela</h2>' : '';
@@ -338,8 +343,8 @@ export function profile(data) {
   const { id } = data.player;
   const p = P(id) ?? data.player;
   const names = (list) => list.map(link).join(', ');
-  const tools = S.me?.admin && id !== S.me.id;
-  return `${tools ? `<div class="tools">${ui.managing === id ? btn('manage:', 'Zatvori') + manage(id, p) : btn(`manage:${id}`, 'Upravljaj igračem')}</div>` : ''}
+  const bans = id === S.me?.id ? '' : ui.managing === id ? banTools(id, p) + btn('manage:', 'Zatvori', { cls: 'quiet' }) : btn(`manage:${id}`, 'Banovanje', { cls: 'quiet' });
+  return `${S.me?.admin ? `<div class="tools manage"><h2>Uredi igrača</h2>${mmrTools(id, p)}<div class="bans">${bans}</div></div>` : ''}
     <h2>Istorija mečeva</h2>
     ${data.matches.length ? `<ol class="log">${data.matches.map((m) => `<li class="${m.won ? 'w' : 'l'}"><b>${m.won ? 'Pobeda' : 'Poraz'}</b>
       <div><p>${names(m.team)}</p><p>protiv: ${names(m.opponents)}</p></div>

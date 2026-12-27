@@ -22,6 +22,10 @@ const ACTIVE = ['ready', 'vote', 'draft', 'lobby', 'live'];
 // Greška koju igrač sme da vidi.
 export class RuleError extends Error {}
 
+function checkMmr(value) {
+  if (!Number.isInteger(value) || value < 1 || value > MAX_MMR) throw new RuleError(`Upiši MMR kao broj od 1 do ${MAX_MMR}.`);
+}
+
 export class League extends EventEmitter {
   constructor(db, options = {}) {
     super();
@@ -66,7 +70,7 @@ export class League extends EventEmitter {
 
   // Igrač kaže koliki mu je MMR. Dok admin ne potvrdi, igra sa početnim.
   claimMmr(id, value) {
-    if (!Number.isInteger(value) || value < 1 || value > MAX_MMR) throw new RuleError(`Upiši MMR kao broj od 1 do ${MAX_MMR}.`);
+    checkMmr(value);
     if (this.player(id).mmr_status === 'confirmed') throw new RuleError('Tvoj MMR je već potvrđen.');
     this.db.prepare("UPDATE players SET mmr_claim = ?, mmr_status = 'pending' WHERE steam_id = ?").run(value, id);
     this.#changed();
@@ -78,6 +82,17 @@ export class League extends EventEmitter {
     const p = this.player(id);
     if (p?.mmr_status !== 'pending' || p.mmr_claim !== value) throw new RuleError('Taj zahtev se u međuvremenu promenio. Pogledaj ponovo.');
     this.db.prepare("UPDATE players SET mmr = mmr + ?, mmr_status = 'confirmed' WHERE steam_id = ?").run(value - this.opt.startMmr, id);
+    this.#changed();
+  }
+
+  // Admin sam upisuje koliko igrač sada ima. Važi kao potvrđeno, pa se igrač više ne pita.
+  // U `mmr_claim` ide početni MMR koji uz dosadašnje mečeve daje taj broj, da poništavanje i dalje radi.
+  setMmr(id, value) {
+    checkMmr(value);
+    const p = this.player(id);
+    if (!p) throw new RuleError('Igrač ne postoji.');
+    const start = p.mmr_status === 'confirmed' ? p.mmr_claim : this.opt.startMmr;
+    this.db.prepare("UPDATE players SET mmr = ?, mmr_claim = ?, mmr_status = 'confirmed' WHERE steam_id = ?").run(value, start + value - p.mmr, id);
     this.#changed();
   }
 

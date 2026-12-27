@@ -198,6 +198,7 @@ export function createApp({ db, league, bot = null, botLogin = null, config, ext
   }, { approved: false });
   action('/api/mmr', (id, body) => league.claimMmr(id, Number(body.mmr)));
   action('/api/admin/mmr/confirm', (id, body) => league.confirmMmr(String(body.player), Number(body.mmr)), { admin: true });
+  action('/api/admin/mmr/set', (id, body) => league.setMmr(String(body.player), Number(body.mmr)), { admin: true });
   action('/api/admin/mmr/reject', (id, body) => league.rejectMmr(String(body.player)), { admin: true });
   action('/api/queue/join', (id) => league.join(id));
   action('/api/queue/leave', (id) => league.leave(id));

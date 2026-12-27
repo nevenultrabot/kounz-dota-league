@@ -78,6 +78,7 @@ test('pristup: kod lige, admin, tuđi sajtovi i šifra lobbyja', async (t) => {
   assert.deepEqual((await state(fresh)).claims, {});
   assert.deepEqual((await state('')).claims, {});
   assert.equal((await post('/api/admin/mmr/confirm', player, { player: 'p0', mmr: 3000 })).status, 403);
+  assert.equal((await post('/api/admin/mmr/set', player, { player: 'p0', mmr: 9000 })).status, 403);
   assert.equal((await post('/api/admin/mmr/reject', player, { player: 'p0' })).status, 403);
   assert.equal((await post('/api/admin/mmr/reject', admin, { player: 'p0' })).status, 200);
 

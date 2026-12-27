@@ -178,7 +178,7 @@ const ACTIONS = {
   mmropen: () => { ui.mmrOpen = true; },
   mmrlater: () => { ui.mmrLater = true; ui.mmrOpen = false; },
   mmrok: async (player, mmr) => { if (await post('/api/admin/mmr/confirm', { player, mmr: Number(mmr) })) toast(`${S.players[player].name}: MMR je potvrđen.`); },
-  mmrno: async (player) => { if (await post('/api/admin/mmr/reject', { player })) toast(`${S.players[player].name}: MMR nije potvrđen, igrač može da upiše drugi.`); },
+  mmrno: async (player) => { if (await post('/api/admin/mmr/reject', { player })) toast(`${S.players[player].name}: MMR nije potvrđen, pa ga sajt ponovo pita.`); },
   unban: async (player) => {
     if (!await post('/api/admin/unban', { player })) return;
     toast(`${S.players[player].name} ponovo može da igra.`);
@@ -223,6 +223,15 @@ document.addEventListener('click', async (e) => {
   render();
 });
 const FORMS = {
+  setmmr: async (form) => {
+    const { player } = form.dataset;
+    const input = form.querySelector('input');
+    if (!await post('/api/admin/mmr/set', { player, mmr: Number(input.value) })) return;
+    toast(`${S.players[player].name} sada ima ${Number(input.value)} MMR.`);
+    input.value = '';
+    ui.managing = null;
+    render();
+  },
   code: () => post('/api/join-code', { code: $('code').value }),
   mmr: async () => {
     if (!await post('/api/mmr', { mmr: Number($('mmrvalue').value) })) return;
@@ -243,7 +252,7 @@ document.addEventListener('submit', (e) => {
   const form = FORMS[e.target.dataset.form];
   if (!form) return;
   e.preventDefault();
-  form();
+  form(e.target);
 });
 document.addEventListener('input', (e) => { if (e.target.id === 'volume') saveSettings({ volume: Number(e.target.value) }); });
 document.addEventListener('change', (e) => { if (e.target.id === 'volume') { play('turn'); e.target.blur(); } });

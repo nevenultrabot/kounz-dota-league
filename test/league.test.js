@@ -276,3 +276,20 @@ test('prijavljen MMR: menja početni tek kad admin potvrdi, a osvojeno ostaje', 
   assert.equal(league.player('p0').mmr, 600);
   assert.throws(() => league.rejectMmr(ids[2]), RuleError);
 });
+
+test('admin upisuje MMR direktno, a poništavanje vraća početni uz osvojeno', () => {
+  const { league } = setup(3, { matchSize: 2, readySeconds: 0 });
+  league.join('p0'); league.join('p1');
+  const m = only(league);
+  league.setResult(m.id, m.teams.a.includes('p0') ? 'a' : 'b');
+  league.claimMmr('p0', 9999);
+  league.setMmr('p0', 3500);
+  assert.equal(league.player('p0').mmr, 3500);
+  assert.throws(() => league.claimMmr('p0', 5000), /već potvrđen/);
+  league.setMmr('p0', 3600);
+  assert.equal(league.player('p0').mmr, 3600);
+  league.rejectMmr('p0');
+  assert.equal(league.player('p0').mmr, 1025);
+  for (const bad of [0, 20_001, NaN]) assert.throws(() => league.setMmr('p0', bad), RuleError);
+  assert.throws(() => league.setMmr('nema', 1000), RuleError);
+});
