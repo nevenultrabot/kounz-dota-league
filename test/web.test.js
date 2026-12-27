@@ -71,6 +71,16 @@ test('pristup: kod lige, admin, tuđi sajtovi i šifra lobbyja', async (t) => {
   assert.equal((await post('/api/queue/join', fresh)).status, 200);
   assert.equal((await post('/api/queue/leave', fresh)).status, 200);
 
+  assert.equal((await post('/api/mmr', player, { mmr: 'x' })).status, 409);
+  assert.equal((await post('/api/mmr', player, { mmr: 3000 })).status, 200);
+  assert.deepEqual((await state(player)).claims, { p0: { mmr: 3000, status: 'pending' } });
+  assert.deepEqual((await state(admin)).claims, { p0: { mmr: 3000, status: 'pending' } });
+  assert.deepEqual((await state(fresh)).claims, {});
+  assert.deepEqual((await state('')).claims, {});
+  assert.equal((await post('/api/admin/mmr/confirm', player, { player: 'p0', mmr: 3000 })).status, 403);
+  assert.equal((await post('/api/admin/mmr/reject', player, { player: 'p0' })).status, 403);
+  assert.equal((await post('/api/admin/mmr/reject', admin, { player: 'p0' })).status, 200);
+
   for (const id of ids.slice(0, 10)) league.join(id);
   const m = [...league.matches.values()][0];
   while (m.status === 'draft') league.pick(m.id, m.captains['abbaabba'[m.turn]], league.pool(m)[0]);

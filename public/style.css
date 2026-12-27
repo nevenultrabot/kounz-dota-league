@@ -227,6 +227,18 @@ dialog h1 { font-size: 2.1rem; }
 dialog .clock { font-size: 5rem; text-align: center; }
 dialog .row { justify-content: center; }
 dialog .btn { min-width: 9.5rem; min-height: 60px; font-size: 1.15rem; }
+#mmr form { display: grid; gap: 1.1rem; justify-items: center; }
+#mmr input { width: 12rem; min-height: 68px; border: 1px solid var(--soft); border-radius: 99px; background: none; text-align: center; font-weight: 680; font-size: 1.7rem; }
+#mmr input::placeholder { color: var(--line); opacity: 1; font-weight: 560; }
+.claims { margin-bottom: 2.6rem; }
+.claim { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .8rem; padding: .8rem 0; border-top: 1px solid var(--line); }
+.claim > div:nth-child(2) { flex: 1 1 13rem; line-height: 1.35; }
+.claim b { font-weight: 640; }
+.claim b a { text-decoration: none; }
+.claim small { display: block; color: var(--soft); font-size: .92rem; }
+.btn.yes { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
+.btn.yes:hover { background: var(--mist); border-color: var(--mist); color: var(--navy); }
+.own { margin-top: .9rem; }
 .marks { display: flex; gap: 8px; }
 .marks li { width: 16px; height: 16px; border: 1.5px solid var(--mist); border-radius: 50%; transition: background .2s; }
 .marks li.on { background: var(--navy); border-color: var(--navy); }

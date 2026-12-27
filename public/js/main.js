@@ -6,14 +6,14 @@ import { askNotify, play, react, saveSettings, setTitle, settings, soundLocked }
 const $ = (id) => document.getElementById(id);
 let S = null; // poslednje stanje sa servera, nikad se ne menja ovde
 let online = true;
-const ui = { offset: 0, armed: null, fixing: null, managing: null, watching: null, botForm: false };
+const ui = { offset: 0, armed: null, fixing: null, managing: null, watching: null, botForm: false, mmrLater: false, mmrOpen: false };
 let person = {}; // učitan profil: { id, player, matches, next, stamp }
 
 // ---------- stranice ----------
 
 const LAYOUT = {
-  home: '<div class="dark band hero"><div class="wrap"><section id="stage" aria-live="polite"></section><section id="sound"></section><section id="bot"></section></div></div><div class="light page"><div class="wrap columns"><section id="ranking"></section><section id="history"></section></div></div>',
-  leaderboard: '<div class="dark band"><div class="wrap" id="title"></div></div><div class="light page"><section class="wrap" id="ranking"></section></div>',
+  home: '<div class="dark band hero"><div class="wrap"><section id="stage" aria-live="polite"></section><section id="sound"></section><section id="bot"></section></div></div><div class="light page"><div class="wrap columns"><div><section id="claims"></section><section id="ranking"></section></div><section id="history"></section></div></div>',
+  leaderboard: '<div class="dark band"><div class="wrap" id="title"></div></div><div class="light page"><div class="wrap"><section id="claims"></section><section id="ranking"></section></div></div>',
   player: '<div class="dark band"><div class="wrap" id="title"></div></div><div class="light page"><section class="wrap" id="profile"></section></div>',
 };
 function routeOf(path) {
@@ -62,7 +62,7 @@ function render() {
   view.use(S, ui);
   if (shownLayout !== route.name) {
     shownLayout = route.name;
-    for (const k of Object.keys(last)) if (!['top', 'notice', 'ready'].includes(k)) delete last[k];
+    for (const k of Object.keys(last)) if (!['top', 'notice', 'ready', 'mmr'].includes(k)) delete last[k];
     $('view').innerHTML = LAYOUT[route.name];
   }
   put('top', view.top(route));
@@ -71,10 +71,12 @@ function render() {
   $('view').firstElementChild.toggleAttribute('data-match', view.inMatch()); // slika lige se tada povlači u pozadinu
   put('sound', view.soundSettings());
   put('bot', view.botPanel());
+  put('claims', view.claims());
   put('ranking', view.ranking(route.name === 'home'));
   put('history', view.history());
   if (route.name === 'leaderboard') put('title', view.rankingHead());
   if (route.name === 'player') { refreshPerson(); put('title', view.profileHead(person)); put('profile', view.profile(person)); }
+  mmrDialog();
   readyDialog();
   setTitle(route.name === 'leaderboard' ? `Tabela, ${S.league}`
     : route.name === 'player' ? `${person.player?.name ?? 'Profil'}, ${S.league}`
@@ -92,6 +94,15 @@ function readyDialog() {
 }
 $('ready').addEventListener('cancel', (e) => e.preventDefault()); // Esc ne sme da sakrije meč
 $('ready').addEventListener('close', () => render()); // browser na drugi Esc ipak zatvori, pa se vrati dok meč čeka
+
+// Posle prve prijave pitaj igrača za MMR. „Kasnije“ važi dok se stranica ne učita ponovo.
+function mmrDialog() {
+  const el = $('mmr');
+  if (!(ui.mmrOpen ? view.canClaim() : view.asksMmr() && !ui.mmrLater)) { if (el.open) el.close(); delete last.mmr; return; }
+  put('mmr', view.mmrDialog());
+  if (!el.open) { el.showModal(); raiseCursor(); $('mmrvalue').focus(); }
+}
+$('mmr').addEventListener('cancel', () => { ui.mmrLater = true; ui.mmrOpen = false; });
 
 // Profil se ponovo učita kad se igraču promeni rezultat.
 async function refreshPerson() {
@@ -164,6 +175,10 @@ const ACTIONS = {
     toast(`${S.players[player].name}: ban je upisan.`);
     ui.managing = null;
   },
+  mmropen: () => { ui.mmrOpen = true; },
+  mmrlater: () => { ui.mmrLater = true; ui.mmrOpen = false; },
+  mmrok: async (player, mmr) => { if (await post('/api/admin/mmr/confirm', { player, mmr: Number(mmr) })) toast(`${S.players[player].name}: MMR je potvrđen.`); },
+  mmrno: async (player) => { if (await post('/api/admin/mmr/reject', { player })) toast(`${S.players[player].name}: MMR nije potvrđen, igrač može da upiše drugi.`); },
   unban: async (player) => {
     if (!await post('/api/admin/unban', { player })) return;
     toast(`${S.players[player].name} ponovo može da igra.`);
@@ -209,6 +224,13 @@ document.addEventListener('click', async (e) => {
 });
 const FORMS = {
   code: () => post('/api/join-code', { code: $('code').value }),
+  mmr: async () => {
+    if (!await post('/api/mmr', { mmr: Number($('mmrvalue').value) })) return;
+    ui.mmrOpen = false;
+    ui.mmrLater = true; // stanje sa servera stiže tren kasnije
+    render();
+    toast('Poslato. Admin treba da potvrdi tvoj MMR.');
+  },
   bot: async () => {
     if (!await post('/api/admin/bot', { token: $('bottoken').value })) return;
     $('bottoken').value = '';

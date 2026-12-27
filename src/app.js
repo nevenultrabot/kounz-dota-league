@@ -112,6 +112,9 @@ export function createApp({ db, league, bot = null, botLogin = null, config, ext
       // Razlog bana vide samo admin i sam igrač.
       banReasons: Object.fromEntries((admin ? league.leaderboard() : p ? [p] : [])
         .filter((x) => x.banned_until && x.ban_reason).map((x) => [x.steam_id, x.ban_reason])),
+      // Prijavljen MMR vidi admin za sve, a igrač samo za sebe.
+      claims: Object.fromEntries((admin ? league.leaderboard() : p ? [p] : [])
+        .filter((x) => x.mmr_status).map((x) => [x.steam_id, { mmr: x.mmr_claim, status: x.mmr_status }])),
       now: Date.now(),
       queuedAt: id ? league.queuedAt(id) : null,
       bot: admin && botLogin ? botLogin.view : null,
@@ -193,6 +196,9 @@ export function createApp({ db, league, bot = null, botLogin = null, config, ext
     db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha(cookies(req).sesija));
     res.clearCookie('sesija', cookieOpts);
   }, { approved: false });
+  action('/api/mmr', (id, body) => league.claimMmr(id, Number(body.mmr)));
+  action('/api/admin/mmr/confirm', (id, body) => league.confirmMmr(String(body.player), Number(body.mmr)), { admin: true });
+  action('/api/admin/mmr/reject', (id, body) => league.rejectMmr(String(body.player)), { admin: true });
   action('/api/queue/join', (id) => league.join(id));
   action('/api/queue/leave', (id) => league.leave(id));
   action('/api/match/:match/accept', (id, body, match) => league.accept(match, id));

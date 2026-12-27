@@ -29,7 +29,7 @@ Pravila su u `src/league.js`, podela timova u `src/teams.js`, formula za MMR u `
 
 | Tabela | Šta čuva |
 |---|---|
-| `players` | SteamID, ime, slika, MMR, pobede, porazi, ban |
+| `players` | SteamID, ime, slika, MMR, prijavljen MMR i status potvrde, pobede, porazi, ban |
 | `queue` | ko čeka i kojim redom |
 | `matches` | faza, pobednik, promena MMR-a i `state` (JSON): ko je prihvatio, glasovi, mod, timovi, rok |
 | `match_players` | po jedan red za svakog igrača u završenom meču: tim, ishod, promena MMR-a. Iz ovoga se crta profil. |

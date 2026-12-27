@@ -19,6 +19,7 @@ Kounzliga skuplja ekipu za inhouse mečeve. Prijaviš se preko Steama, klikneš 
 - Izbacivanje iz reda i banovi, od jednog sata do trajnog
 - Presuda i poništavanje meča
 - Ispravka starog rezultata, MMR se sam preračuna
+- Potvrda MMR-a koji igrač prijavi pri prvom ulasku
 
 MMR zavisi od proseka timova: slabiji tim za pobedu dobija više, jači manje.
 

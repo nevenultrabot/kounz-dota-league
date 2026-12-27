@@ -15,6 +15,7 @@ export const MODES = {
   ap: { name: 'All Pick', dota: 1 },
 };
 export const FOREVER = 253402300799000; // ban bez kraja
+export const MAX_MMR = 20_000;
 const RESTART_GRACE = 20_000;
 const ACTIVE = ['ready', 'vote', 'draft', 'lobby', 'live'];
 
@@ -58,6 +59,34 @@ export class League extends EventEmitter {
 
   approve(id) {
     this.db.prepare('UPDATE players SET approved = 1 WHERE steam_id = ?').run(id);
+    this.#changed();
+  }
+
+  // ---------- prijavljen MMR ----------
+
+  // Igrač kaže koliki mu je MMR. Dok admin ne potvrdi, igra sa početnim.
+  claimMmr(id, value) {
+    if (!Number.isInteger(value) || value < 1 || value > MAX_MMR) throw new RuleError(`Upiši MMR kao broj od 1 do ${MAX_MMR}.`);
+    if (this.player(id).mmr_status === 'confirmed') throw new RuleError('Tvoj MMR je već potvrđen.');
+    this.db.prepare("UPDATE players SET mmr_claim = ?, mmr_status = 'pending' WHERE steam_id = ?").run(value, id);
+    this.#changed();
+  }
+
+  // Prijavljen MMR zamenjuje početni, a sve što je u međuvremenu dobijeno ili izgubljeno ostaje.
+  // `value` je broj koji je admin video, da ne potvrdi nešto što je igrač upravo promenio.
+  confirmMmr(id, value) {
+    const p = this.player(id);
+    if (p?.mmr_status !== 'pending' || p.mmr_claim !== value) throw new RuleError('Taj zahtev se u međuvremenu promenio. Pogledaj ponovo.');
+    this.db.prepare("UPDATE players SET mmr = mmr + ?, mmr_status = 'confirmed' WHERE steam_id = ?").run(value - this.opt.startMmr, id);
+    this.#changed();
+  }
+
+  // Odbija zahtev ili poništava već datu potvrdu. Igrač posle može da upiše drugi broj.
+  rejectMmr(id) {
+    const p = this.player(id);
+    if (!['pending', 'confirmed'].includes(p?.mmr_status)) throw new RuleError('Taj igrač nema prijavljen MMR.');
+    const back = p.mmr_status === 'confirmed' ? p.mmr_claim - this.opt.startMmr : 0;
+    this.db.prepare("UPDATE players SET mmr = mmr - ?, mmr_status = 'rejected' WHERE steam_id = ?").run(back, id);
     this.#changed();
   }
 

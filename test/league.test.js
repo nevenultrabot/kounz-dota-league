@@ -248,3 +248,31 @@ test('nalog bez mečeva može da postane bot i nestaje iz tabele', () => {
   assert.ok(!league.leaderboard().some((p) => p.steam_id === 'p2'));
   assert.throws(() => league.join('p2'), RuleError);
 });
+
+test('prijavljen MMR: menja početni tek kad admin potvrdi, a osvojeno ostaje', () => {
+  const { league, ids } = setup(3, { matchSize: 2, readySeconds: 0 });
+  for (const bad of [0, -5, 20_001, 3.5, NaN]) assert.throws(() => league.claimMmr('p0', bad), RuleError);
+  league.claimMmr('p0', 4200);
+  assert.equal(league.player('p0').mmr, 1000);
+  league.join('p0'); league.join('p1');
+  const m = only(league);
+  league.setResult(m.id, m.teams.a.includes('p0') ? 'a' : 'b');
+  assert.equal(league.player('p0').mmr, 1025);
+  assert.throws(() => league.confirmMmr('p0', 4000), RuleError);
+  league.confirmMmr('p0', 4200);
+  assert.equal(league.player('p0').mmr, 4225);
+  assert.throws(() => league.confirmMmr('p0', 4200), RuleError);
+  assert.throws(() => league.claimMmr('p0', 9000), /već potvrđen/);
+  // Ispravka starog meča posle potvrde skida samo ono što je meč doneo.
+  league.setResult(m.id, 'cancel');
+  assert.equal(league.player('p0').mmr, 4200);
+  league.rejectMmr('p0');
+  assert.equal(league.player('p0').mmr, 1000);
+  league.claimMmr('p0', 600);
+  league.rejectMmr('p0');
+  assert.equal(league.player('p0').mmr, 1000);
+  league.claimMmr('p0', 600);
+  league.confirmMmr('p0', 600);
+  assert.equal(league.player('p0').mmr, 600);
+  assert.throws(() => league.rejectMmr(ids[2]), RuleError);
+});

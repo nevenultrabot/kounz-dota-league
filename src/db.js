@@ -54,6 +54,8 @@ export function openDb(path) {
   const has = new Set(db.prepare('PRAGMA table_info(players)').all().map((c) => c.name));
   if (!has.has('banned_until')) db.exec('ALTER TABLE players ADD COLUMN banned_until INTEGER');
   if (!has.has('ban_reason')) db.exec("ALTER TABLE players ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''");
+  // MMR koji je igrač sam prijavio i dokle je stigla potvrda: '', pending, rejected, confirmed.
+  if (!has.has('mmr_claim')) db.exec("ALTER TABLE players ADD COLUMN mmr_claim INTEGER; ALTER TABLE players ADD COLUMN mmr_status TEXT NOT NULL DEFAULT ''");
   if (!db.prepare('PRAGMA table_info(queue)').all().some((c) => c.name === 'joined_at')) {
     db.exec('ALTER TABLE queue ADD COLUMN joined_at INTEGER NOT NULL DEFAULT 0');
     db.prepare('UPDATE queue SET joined_at = ?').run(Date.now());
