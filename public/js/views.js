@@ -22,7 +22,7 @@ const face = (p, small = '') => (p.avatar
   ? `<img class="face ${small}" src="${esc(p.avatar)}" alt="">`
   : `<span class="face ${small}" aria-hidden="true">${esc([...p.name][0]?.toUpperCase())}</span>`);
 const link = (p) => `<a href="/players/${esc(p.id)}">${esc(p.name)}</a>`;
-// K sa dva kraka: dva tima, isto kao beli i svetloplavi tim u meču.
+// K sa dva kraka je i prvo slovo imena lige: dva tima, isto kao beli i svetloplavi tim u meču.
 const LOGO = '<svg viewBox="14 13 38 38" aria-hidden="true"><path fill="#fff" d="M14 13h9v38h-9zM27 30.500 40.500 13H52L38.500 30.500z"/><path fill="#becfd7" d="M27 33.500h11.500L52 51H40.500z"/></svg>';
 const btn = (act, label, { cls = '', confirm = false, disabled = false, pressed } = {}) => `<button class="btn ${cls}" data-act="${esc(act)}" ${confirm ? 'data-confirm' : ''} ${
   disabled ? 'disabled' : ''} ${pressed === undefined ? '' : `aria-pressed="${pressed}"`}>${confirm && ui.armed === act ? 'Klikni opet da potvrdiš' : label}</button>`;
@@ -41,14 +41,14 @@ function seat(id, { cls = '', sub, scope = '', remove = false } = {}) {
 }
 const slots = (ids, size, opt) => `<ul class="seats ${size <= 5 ? 'few' : ''}" style="--n:${size}">${
   Array.from({ length: size }, (_, i) => seat(ids[i], ids[i] && opt(ids[i]))).join('')}</ul>`;
-const head = (title, text, side = '') => `<div class="head"><div><h1>${title}</h1><p>${text}</p></div>${side}</div>`;
+const head = (title, text, side = '') => `<div class="head">${title || text ? `<div>${title && `<h1>${title}</h1>`}${text && `<p>${text}</p>`}</div>` : ''}${side}</div>`;
 
 // ---------- zaglavlje ----------
 
 export function top(route) {
   const me = S.me;
   const nav = (href, label, on) => `<a href="${href}" ${on ? 'aria-current="page"' : ''}>${label}</a>`;
-  return `<div class="wrap"><a class="brand" href="/">${LOGO}${esc(S.league)}</a>
+  return `<div class="wrap"><a class="brand" href="/" aria-label="${esc(S.league)}">${LOGO}${esc(S.league.replace(/^K/, ''))}</a>
     <nav>${nav('/', 'Igraj', route.name === 'home')}${nav('/leaderboard', 'Tabela', route.name === 'leaderboard')}${
   me ? nav(`/players/${me.id}`, 'Moj profil', route.name === 'player' && route.id === me.id) : ''}</nav>
     ${me ? `<div class="me">${face(me, 's')}<b>${esc(me.name)}</b>${me.admin ? '<span class="badge">admin</span>' : ''}<span class="mmr">${me.mmr}</span>${btn('logout', 'Odjavi se', { cls: 'quiet' })}</div>` : ''}</div>`;
@@ -85,13 +85,12 @@ function queueStage() {
   else if (!me.approved) action = '<form class="join" data-form="code"><input name="code" id="code" placeholder="Kod lige" aria-label="Kod lige" autocomplete="off" required><button class="btn">Uđi u ligu</button></form>';
   else if (!banned(me)) action = `<div class="row">${S.demo && inQueue && left ? btn('fill', 'Dovedi ostale') : ''}${inQueue ? btn('leave', 'Izađi iz reda') : btn('join', 'Traži meč', { cls: 'main' })}</div>`;
 
-  const title = banned(me) ? 'Banovan si' : n === 0 ? 'Niko još ne traži meč' : `Fali još ${left} ${plural(left)}`;
+  const title = banned(me) ? 'Banovan si' : n === 0 ? '' : `Fali još ${left} ${plural(left)}`;
   const reason = me && S.banReasons[me.id];
   const text = banned(me)
     ? `${me.bannedUntil >= FOREVER ? 'Ban je trajan, ne možeš u red.' : `Ban traje ${banText(me)}, dotle ne možeš u red.`}${reason ? ` Razlog: ${esc(reason)}` : ''}`
     : inQueue ? 'U redu si. Ostavi ovaj tab otvoren, javićemo ti kad se svi skupe.'
-      : me && !me.approved ? 'Unesi kod koji ti je dao admin i možeš da igraš.'
-        : size === 10 ? 'Meč kreće čim se skupi deset igrača.' : `Test verzija: meč kreće čim se skupi ${size} igrača.`;
+      : me && !me.approved ? 'Unesi kod koji ti je dao admin i možeš da igraš.' : '';
   return `${head(title, text, `<div class="action">${action}</div>`)}
     ${slots(S.queue, size, (id) => ({ scope: 'q', remove: me?.admin && id !== me.id }))}`;
 }
