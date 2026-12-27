@@ -274,18 +274,19 @@ dialog .btn { min-width: 9.5rem; min-height: 60px; font-size: 1.15rem; }
   .me .btn.quiet { padding-inline: .2rem; }
 }
 
-/* ---------- slika lige na dnu početne ---------- */
+/* ---------- slika lige u pozadini početne ---------- */
 
 #view > .page { flex: 1; }
-.crew { overflow: hidden; }
-.crew .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; }
-.crew h2 { font-size: clamp(2.4rem, 5.6vw, 4.4rem); font-weight: 720; margin: 0; }
-.crew p { color: var(--soft); font-size: 1.15rem; margin-top: .7rem; }
+.hero { position: relative; isolation: isolate; overflow: hidden; }
 /* Ivice se pretapaju u podlogu, da slika ne izgleda nalepljeno. */
-.crew img { display: block; width: 100%; height: auto; justify-self: end;
-  mask-image: linear-gradient(to right, transparent, #000 22%, #000 80%, transparent), linear-gradient(transparent, #000 16%, #000 88%, transparent); mask-composite: intersect;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 22%, #000 80%, transparent), linear-gradient(transparent, #000 16%, #000 88%, transparent); -webkit-mask-composite: source-in; }
+.hero::before { content: ''; position: absolute; z-index: -1; inset: 0 max(0px, 50% - 960px) 0 auto; width: min(58%, 1080px); background: url(stado.webp) 50% 12% / cover; transition: opacity .4s;
+  mask-image: linear-gradient(to right, transparent, #000 40%, #000 82%, transparent), linear-gradient(transparent, #000 14%, #000 80%, transparent); mask-composite: intersect;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 40%, #000 82%, transparent), linear-gradient(transparent, #000 14%, #000 80%, transparent); -webkit-mask-composite: source-in; }
+.hero[data-match]::before { opacity: .16; }
+/* Red stoji levo, da igrači ne prekriju sliku. */
+.hero:not([data-match]) .seats:not(.few) { grid-template-columns: repeat(5, minmax(0, 104px)); max-width: 620px; }
+.hero #sound, .hero #bot { text-shadow: 0 0 8px var(--navy), 0 0 3px var(--navy); }
+@media (max-width: 1080px) { .hero:not([data-match])::before { opacity: .5; } }
 @media (max-width: 760px) {
-  .crew .wrap { grid-template-columns: minmax(0, 1fr); padding-top: 2.6rem; text-align: center; }
-  .crew img { margin-top: -.6rem; }
+  .hero::before { inset: 0 0 auto; width: 100%; height: 420px; }
 }

@@ -186,10 +186,13 @@ const adminBar = (m) => (S.me?.admin ? `<div class="lobby"><div class="row"><spa
   ${m.lobby ? btn(`result:${m.id}:a`, 'Upiši pobedu Radianta', { confirm: true }) + btn(`result:${m.id}:b`, 'Upiši pobedu Direa', { confirm: true }) : ''}
   ${btn(`result:${m.id}:cancel`, 'Poništi meč', { confirm: true })}</div></div>` : '');
 
+const shownMatch = () => myMatch() || S.matches.find((m) => m.id === ui.watching);
+export const inMatch = () => !!shownMatch() && shownMatch().status !== 'ready';
+
 export function stage() {
   const mine = myMatch();
-  const watched = !mine && S.matches.find((m) => m.id === ui.watching);
-  const main = mine ?? watched;
+  const main = shownMatch();
+  const watched = !mine && main;
   const status = { ready: 'čeka se da svi prihvate', vote: 'glasa se za mod', draft: 'draft je u toku', lobby: 'ulaze u lobby', live: 'igra je u toku' };
   const draw = { ready: readyStage, vote: voteStage, draft: draftStage, lobby: lobbyStage, live: lobbyStage };
   const others = S.matches.filter((m) => m !== main);
