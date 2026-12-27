@@ -19,8 +19,9 @@ export function openDb(path) {
       created_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS queue (
-      steam_id TEXT PRIMARY KEY REFERENCES players(steam_id),
-      position REAL NOT NULL
+      steam_id  TEXT PRIMARY KEY REFERENCES players(steam_id),
+      position  REAL NOT NULL,
+      joined_at INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS matches (
       id            INTEGER PRIMARY KEY,
@@ -53,6 +54,10 @@ export function openDb(path) {
   const has = new Set(db.prepare('PRAGMA table_info(players)').all().map((c) => c.name));
   if (!has.has('banned_until')) db.exec('ALTER TABLE players ADD COLUMN banned_until INTEGER');
   if (!has.has('ban_reason')) db.exec("ALTER TABLE players ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''");
+  if (!db.prepare('PRAGMA table_info(queue)').all().some((c) => c.name === 'joined_at')) {
+    db.exec('ALTER TABLE queue ADD COLUMN joined_at INTEGER NOT NULL DEFAULT 0');
+    db.prepare('UPDATE queue SET joined_at = ?').run(Date.now());
+  }
   // Mečevi odigrani pre nego što je postojala tabela match_players.
   const missing = db.prepare("SELECT * FROM matches WHERE status = 'finished' AND id NOT IN (SELECT match_id FROM match_players)").all();
   for (const m of missing) saveMatchPlayers(db, m.id, JSON.parse(m.state).teams, m.winner, m.delta);

@@ -206,13 +206,32 @@ test('ban usred ready checka: igrač se ne vraća u red, a meč u toku se završ
   assert.deepEqual(league.queue(), ['p1', 'p2', 'p3', 'p4']);
 });
 
-test('stara baza bez kolona za ban se dopuni', () => {
+test('vreme u redu teče od ulaska i ne kreće ispočetka kad meč propadne', () => {
+  const { league, clock } = setup(3, { matchSize: 2 });
+  assert.equal(league.queuedAt('p0'), null);
+  const start = clock.t;
+  league.join('p0');
+  clock.t += 5000;
+  league.join('p0');
+  assert.equal(league.queuedAt('p0'), start);
+  league.join('p1');
+  assert.equal(league.queuedAt('p0'), null);
+  league.decline(only(league).id, 'p1');
+  assert.equal(league.queuedAt('p0'), start);
+  league.leave('p0');
+  clock.t += 5000;
+  league.join('p0');
+  assert.equal(league.queuedAt('p0'), clock.t);
+});
+
+test('stara baza bez kolona za ban i vreme u redu se dopuni', () => {
   const dir = mkdtempSync(join(tmpdir(), 'liga-'));
   const old = new DatabaseSync(join(dir, 'x.db'));
-  old.exec("CREATE TABLE players (steam_id TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT NOT NULL DEFAULT '', mmr INTEGER NOT NULL, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, approved INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL); INSERT INTO players VALUES ('a','Kone','',1025,1,0,1,1)");
+  old.exec("CREATE TABLE players (steam_id TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT NOT NULL DEFAULT '', mmr INTEGER NOT NULL, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, approved INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL); INSERT INTO players VALUES ('a','Kone','',1025,1,0,1,1); CREATE TABLE queue (steam_id TEXT PRIMARY KEY REFERENCES players(steam_id), position REAL NOT NULL); INSERT INTO queue VALUES ('a', 1)");
   old.close();
   const league = new League(openDb(join(dir, 'x.db')));
   assert.equal(league.player('a').mmr, 1025);
+  assert.ok(Date.now() - league.queuedAt('a') < 5000);
   league.join('a');
   league.ban('a', FOREVER);
   assert.throws(() => league.join('a'), /Banovan/);

@@ -80,6 +80,7 @@ function render() {
     : route.name === 'player' ? `${person.player?.name ?? 'Profil'}, ${S.league}`
       : view.myMatch() ? S.league : `${S.queue.length}/${S.rules.size} ${S.league}`);
   tick();
+  tickWait();
 }
 
 function readyDialog() {
@@ -114,6 +115,18 @@ function tick() {
   }
 }
 setInterval(tick, 250);
+
+// Koliko dugo si u redu: minuti:sekunde i stotinke. Posle sat vremena kreće ispočetka.
+const HOUR = 3_600_000;
+const two = (n) => String(Math.floor(n)).padStart(2, '0');
+function tickWait() {
+  const el = document.querySelector('[data-since]');
+  if (!el) return;
+  const t = Math.max(0, Date.now() + ui.offset - el.dataset.since) % HOUR;
+  el.firstChild.textContent = `${two(t / 60_000)}:${two((t / 1000) % 60)}`;
+  el.lastChild.textContent = two((t % 1000) / 10);
+}
+setInterval(tickWait, 50);
 
 let toastTimer;
 function toast(text) {

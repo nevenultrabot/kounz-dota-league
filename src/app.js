@@ -113,6 +113,7 @@ export function createApp({ db, league, bot = null, botLogin = null, config, ext
       banReasons: Object.fromEntries((admin ? league.leaderboard() : p ? [p] : [])
         .filter((x) => x.banned_until && x.ban_reason).map((x) => [x.steam_id, x.ban_reason])),
       now: Date.now(),
+      queuedAt: id ? league.queuedAt(id) : null,
       bot: admin && botLogin ? botLogin.view : null,
       me: p ? { ...show(p), approved: !!p.approved, admin } : null,
       matches: base.matches.map((m) => ({

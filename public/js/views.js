@@ -49,9 +49,16 @@ export function top(route) {
   const me = S.me;
   const nav = (href, label, on) => `<a href="${href}" ${on ? 'aria-current="page"' : ''}>${label}</a>`;
   return `<div class="wrap"><a class="brand" href="/" aria-label="${esc(S.league)}">${LOGO}${esc(S.league.replace(/^K/, ''))}</a>
-    <nav>${nav('/', 'Igraj', route.name === 'home')}${nav('/leaderboard', 'Tabela', route.name === 'leaderboard')}${
-  me ? nav(`/players/${me.id}`, 'Moj profil', route.name === 'player' && route.id === me.id) : ''}</nav>
-    ${me ? `<div class="me">${face(me, 's')}<b>${esc(me.name)}</b>${me.admin ? '<span class="badge">admin</span>' : ''}<span class="mmr">${me.mmr}</span>${btn('logout', 'Odjavi se', { cls: 'quiet' })}</div>` : ''}</div>`;
+    <nav>${nav('/', 'Que', route.name === 'home')}${nav('/leaderboard', 'Tabela', route.name === 'leaderboard')}</nav>${waiting()}
+    ${me ? `<div class="me"><a href="/players/${me.id}" aria-label="Moj profil" title="Moj profil" ${route.name === 'player' && route.id === me.id ? 'aria-current="page"' : ''}>${face(me, 's')}<b>${esc(me.name)}</b></a>${me.admin ? '<span class="badge">admin</span>' : ''}<span class="mmr">${me.mmr}</span>${btn('logout', 'Odjavi se', { cls: 'quiet' })}</div>` : ''}</div>`;
+}
+
+// Na svim stranicama: koliko njih je u redu i, ako si u redu, koliko dugo čekaš. Vreme upisuje main.js.
+function waiting() {
+  if (!S.queue.length || myMatch()) return '';
+  const count = `${S.queue.length}/${S.rules.size}`;
+  return `<a class="wait" href="/" aria-label="U redu: ${S.queue.length} od ${S.rules.size}" title="${S.queuedAt ? 'U redu si' : 'Čekaju meč'}"><b>${count}</b>${
+    S.queuedAt ? `<span data-since="${S.queuedAt}" aria-hidden="true"><i></i><small></small></span>` : ''}</a>`;
 }
 
 export function notice(route, online) {
@@ -287,9 +294,8 @@ export function profileHead(data) {
   if (!data.player) return '<p class="note">Učitavam profil…</p>';
   const p = P(data.player.id) ?? data.player;
   const games = p.wins + p.losses;
-  return `<div class="person">${face(p, 'l')}<div><h1>${esc(p.name)}</h1>
-    <p>${S.ranking.indexOf(p.id) + 1}. mesto, ${p.mmr} MMR. ${games ? `Pobede: ${p.wins}, porazi: ${p.losses}.` : 'Još nije igrao.'}${banned(p) ? ` Ban ${banText(p)}.` : ''}</p>
-    <p><a href="https://steamcommunity.com/profiles/${esc(p.id)}" target="_blank" rel="noopener">Steam profil</a></p></div></div>`;
+  return `<div class="person">${face(p, 'l')}<div><div class="row"><h1>${esc(p.name)}</h1><a class="steam" href="https://steamcommunity.com/profiles/${esc(p.id)}" target="_blank" rel="noopener" aria-label="Steam profil" title="Steam profil"></a></div>
+    <p>${S.ranking.indexOf(p.id) + 1}. mesto, ${p.mmr} MMR. ${games ? `Pobede: ${p.wins}, porazi: ${p.losses}.` : 'Još nije igrao.'}${banned(p) ? ` Ban ${banText(p)}.` : ''}</p></div></div>`;
 }
 
 export function profile(data) {

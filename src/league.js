@@ -104,6 +104,11 @@ export class League extends EventEmitter {
     return this.db.prepare('SELECT steam_id FROM queue ORDER BY position').all().map((r) => r.steam_id);
   }
 
+  // Otkad igrač čeka, ili null ako nije u redu.
+  queuedAt(id) {
+    return this.db.prepare('SELECT joined_at FROM queue WHERE steam_id = ?').get(id)?.joined_at ?? null;
+  }
+
   activeMatchOf(id) {
     for (const m of this.matches.values()) if (m.players.includes(id)) return m;
     return null;
@@ -114,7 +119,7 @@ export class League extends EventEmitter {
     if (!p?.approved) throw new RuleError('Prvo unesi kod lige.');
     if (this.isBanned(id)) throw new RuleError('Banovan si i trenutno ne možeš u red.');
     if (this.activeMatchOf(id)) throw new RuleError('Već si u meču.');
-    this.db.prepare('INSERT OR IGNORE INTO queue SELECT ?, COALESCE(MAX(position), 0) + 1 FROM queue').run(id);
+    this.db.prepare('INSERT OR IGNORE INTO queue SELECT ?, COALESCE(MAX(position), 0) + 1, ? FROM queue').run(id, this.opt.now());
     this.#fillMatches();
     this.#changed();
   }
@@ -132,6 +137,7 @@ export class League extends EventEmitter {
       const match = {
         players: group, accepted: [], captains: null, teams: { a: [], b: [] }, turn: 0,
         deadline: now + this.opt.readySeconds * 1000, lobby: null, votes: {}, modeVotes: {}, mode: null, modeTie: false,
+        queuedAt: Object.fromEntries(group.map((id) => [id, this.queuedAt(id)])),
       };
       transaction(this.db, () => {
         const del = this.db.prepare('DELETE FROM queue WHERE steam_id = ?');
@@ -166,14 +172,14 @@ export class League extends EventEmitter {
     this.#changed();
   }
 
-  // Igrači iz `keep` se vraćaju na početak reda, istim redosledom.
+  // Igrači iz `keep` se vraćaju na početak reda, istim redosledom, a vreme čekanja im teče dalje.
   #readyFailed(m, keep) {
     const back = keep.filter((id) => !this.isBanned(id));
     transaction(this.db, () => {
       this.db.prepare('DELETE FROM matches WHERE id = ?').run(m.id);
       const { first } = this.db.prepare('SELECT COALESCE(MIN(position), 1) AS first FROM queue').get();
-      const ins = this.db.prepare('INSERT OR IGNORE INTO queue VALUES (?, ?)');
-      back.forEach((id, i) => ins.run(id, first - back.length + i));
+      const ins = this.db.prepare('INSERT OR IGNORE INTO queue VALUES (?, ?, ?)');
+      back.forEach((id, i) => ins.run(id, first - back.length + i, m.queuedAt?.[id] ?? this.opt.now()));
     });
     this.matches.delete(m.id);
     this.#fillMatches();
